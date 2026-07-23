@@ -1,24 +1,38 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 
 struct CameraScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = CameraModel()
+    @StateObject private var settings = AppSettings()
     @State private var selectedReference: PhotosPickerItem?
+    @State private var overlayGestureStartOpacity: CGFloat?
 
     var body: some View {
         ZStack {
-            CameraPreview(session: model.service.session)
-                .ignoresSafeArea()
+            CameraPreview(
+                session: model.service.session,
+                onFocusRequested: { devicePoint, displayPoint in
+                    model.focus(at: devicePoint, displayPoint: displayPoint)
+                },
+                onPinch: { scale, state in
+                    model.handlePinch(scale: scale, state: state)
+                }
+            )
+            .ignoresSafeArea()
 
             if let image = model.referenceImage, model.isReferenceVisible {
-                ReferenceOverlayView(
-                    image: image,
-                    opacity: model.referenceOpacity,
-                    onOpacityChanged: { model.setReferenceOpacity($0) },
-                    onOpacityAdjustmentEnded: { model.finishOpacityAdjustment() }
-                )
-                .ignoresSafeArea()
+                ReferenceOverlayView(image: image, opacity: model.referenceOpacity)
+                    .ignoresSafeArea()
+            }
+
+            if settings.showsGrid {
+                GridView().ignoresSafeArea()
+            }
+
+            if let focusPoint = model.focusIndicatorPoint {
+                FocusIndicatorView(point: focusPoint)
             }
 
             if model.authorization != .authorized {
@@ -30,6 +44,7 @@ struct CameraScreen: View {
             }
         }
         .background(.black)
+        .simultaneousGesture(overlayOpacityGesture)
         .alert("Couldn’t Save Photo", isPresented: Binding(
             get: { model.captureErrorMessage != nil },
             set: { if !$0 { model.captureErrorMessage = nil } }
@@ -52,61 +67,172 @@ struct CameraScreen: View {
     }
 
     private var cameraChrome: some View {
-        VStack(spacing: 16) {
-            HStack {
-                Spacer()
-                if model.referenceImage != nil {
-                    Button(model.isReferenceVisible ? "Hide reference" : "Show reference") {
-                        model.isReferenceVisible.toggle()
-                    }
-                    .font(.footnote.weight(.semibold))
+        VStack(spacing: 12) {
+            topControls
+
+            if let countdown = model.timerCountdown {
+                Text("\(countdown)")
+                    .font(.system(size: 72, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.black.opacity(0.45), in: Capsule())
-                }
+                    .shadow(color: .black.opacity(0.65), radius: 8)
+                    .accessibilityLabel("Timer: \(countdown) seconds")
+                    .onTapGesture { model.cancelTimer() }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
 
             Spacer()
 
-            if let text = model.opacityHUDText {
-                OpacityHUD(text: text)
-            }
-
-            HStack(spacing: 22) {
-                referencePicker
-
-                Button { model.capturePhoto() } label: {
-                    Circle()
-                        .stroke(.white, lineWidth: 4)
-                        .frame(width: 76, height: 76)
-                        .overlay {
-                            Circle()
-                                .fill(.white)
-                                .padding(6)
-                                .scaleEffect(model.isCapturing ? 0.76 : 1)
-                        }
+            VStack(spacing: 12) {
+                if let text = model.opacityHUDText {
+                    OpacityHUD(text: text)
                 }
-                .disabled(model.isCapturing)
-                .accessibilityLabel(model.isCapturing ? "Capturing photo" : "Shutter")
 
-                Button {
-                    model.clearReference()
-                    selectedReference = nil
+                if model.focusIndicatorPoint != nil {
+                    exposureControl
+                }
+
+                zoomControls
+                shutterControls
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.top, 8)
+        .padding(.bottom, 28)
+    }
+
+    private var topControls: some View {
+        HStack(spacing: 14) {
+            Menu {
+                ForEach(CameraFlashMode.allCases) { flash in
+                    Button {
+                        model.flashMode = flash
+                    } label: {
+                        Label(flash.label, systemImage: model.flashMode == flash ? "checkmark" : "")
+                    }
+                }
+            } label: {
+                cameraIcon(model.flashMode == .off ? "bolt.slash.fill" : "bolt.fill")
+            }
+            .disabled(!model.hasFlash)
+            .opacity(model.hasFlash ? 1 : 0.45)
+            .accessibilityLabel("Flash, \(model.flashMode.label)")
+
+            Menu {
+                ForEach(CameraTimer.allCases) { timer in
+                    Button {
+                        model.timer = timer
+                    } label: {
+                        Label(timer.label, systemImage: model.timer == timer ? "checkmark" : "")
+                    }
+                }
+            } label: {
+                cameraIcon("timer")
+            }
+            .accessibilityLabel("Timer, \(model.timer.label)")
+
+            Button {
+                settings.showsGrid.toggle()
+            } label: {
+                cameraIcon(settings.showsGrid ? "grid" : "grid")
+                    .opacity(settings.showsGrid ? 1 : 0.65)
+            }
+            .accessibilityLabel(settings.showsGrid ? "Hide grid" : "Show grid")
+
+            Menu {
+                ForEach(CaptureAspectRatio.allCases) { aspect in
+                    Button {
+                        model.aspectRatio = aspect
+                    } label: {
+                        Label(aspect.label, systemImage: model.aspectRatio == aspect ? "checkmark" : "")
+                    }
+                }
+            } label: {
+                Text(model.aspectRatio.label)
+                    .font(.caption.weight(.bold))
+                    .frame(width: 40, height: 36)
+                    .background(.black.opacity(0.42), in: Circle())
+            }
+            .accessibilityLabel("Aspect ratio, \(model.aspectRatio.label)")
+
+            Spacer()
+
+            if model.referenceImage != nil {
+                Menu {
+                    Button(model.isReferenceVisible ? "Hide Reference" : "Show Reference") {
+                        model.isReferenceVisible.toggle()
+                    }
+                    Button("Clear Reference", role: .destructive) {
+                        model.clearReference()
+                        selectedReference = nil
+                    }
                 } label: {
-                    Image(systemName: "xmark")
-                        .font(.title3.weight(.semibold))
-                        .frame(width: 54, height: 54)
-                        .background(.black.opacity(0.45), in: Circle())
+                    cameraIcon("square.on.square")
                 }
-                .opacity(model.referenceImage == nil ? 0 : 1)
-                .disabled(model.referenceImage == nil)
-                .accessibilityLabel("Clear reference photo")
+                .accessibilityLabel("Reference photo controls")
             }
-            .foregroundStyle(.white)
-            .padding(.bottom, 32)
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var exposureControl: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "sun.min.fill")
+            Slider(
+                value: Binding(
+                    get: { Double(model.exposureBias) },
+                    set: { model.setExposureBias(Float($0)) }
+                ),
+                in: Double(model.minimumExposureBias)...Double(model.maximumExposureBias)
+            )
+            .frame(maxWidth: 180)
+            Image(systemName: "sun.max.fill")
+        }
+        .font(.caption)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.black.opacity(0.55), in: Capsule())
+        .accessibilityLabel("Exposure compensation")
+    }
+
+    private var zoomControls: some View {
+        HStack(spacing: 10) {
+            ForEach(model.zoomPresets) { preset in
+                Button(preset.label) {
+                    model.selectZoomPreset(preset)
+                }
+                .font(.caption.weight(model.zoomFactor == preset.factor ? .bold : .regular))
+                .foregroundStyle(model.zoomFactor == preset.factor ? .black : .white)
+                .frame(minWidth: 38, minHeight: 30)
+                .background(model.zoomFactor == preset.factor ? .white : .black.opacity(0.45), in: Capsule())
+                .accessibilityLabel("Zoom \(preset.label)")
+            }
+        }
+    }
+
+    private var shutterControls: some View {
+        HStack(spacing: 22) {
+            referencePicker
+
+            Button { model.triggerShutter() } label: {
+                Circle()
+                    .stroke(.white, lineWidth: 4)
+                    .frame(width: 76, height: 76)
+                    .overlay {
+                        Circle()
+                            .fill(.white)
+                            .padding(6)
+                            .scaleEffect(model.isCapturing ? 0.76 : 1)
+                    }
+            }
+            .disabled(model.isCapturing || model.timerCountdown != nil)
+            .accessibilityLabel(model.isCapturing ? "Capturing photo" : "Shutter")
+
+            Button { model.switchCamera() } label: {
+                Image(systemName: "camera.rotate")
+                    .font(.title2)
+                    .frame(width: 54, height: 54)
+                    .background(.black.opacity(0.45), in: Circle())
+            }
+            .accessibilityLabel(model.cameraPosition == .back ? "Switch to front camera" : "Switch to rear camera")
         }
     }
 
@@ -128,6 +254,32 @@ struct CameraScreen: View {
             }
         }
         .accessibilityLabel("Choose reference photo")
+    }
+
+    private func cameraIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.body.weight(.semibold))
+            .frame(width: 36, height: 36)
+            .background(.black.opacity(0.42), in: Circle())
+    }
+
+    private var overlayOpacityGesture: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard model.referenceImage != nil,
+                      abs(value.translation.height) > abs(value.translation.width) else { return }
+                if overlayGestureStartOpacity == nil {
+                    overlayGestureStartOpacity = model.referenceOpacity
+                }
+                guard let overlayGestureStartOpacity else { return }
+                model.setReferenceOpacity(overlayGestureStartOpacity - value.translation.height / 300)
+            }
+            .onEnded { _ in
+                if overlayGestureStartOpacity != nil {
+                    model.finishOpacityAdjustment()
+                }
+                overlayGestureStartOpacity = nil
+            }
     }
 
     private var permissionView: some View {

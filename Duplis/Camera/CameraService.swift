@@ -6,6 +6,7 @@ final class CameraService: NSObject {
     let photoOutput = AVCapturePhotoOutput()
 
     var onSessionStateChanged: ((CameraSessionState) -> Void)?
+    var onControlStateChanged: ((CameraControlState) -> Void)?
 
     private let sessionQueue = DispatchQueue(label: "com.duplis.camera.session")
     private var isConfigured = false
@@ -56,7 +57,7 @@ final class CameraService: NSObject {
     }
 
     func capturePhoto(
-        flashMode: AVCaptureDevice.FlashMode = .off,
+        flashMode: CameraFlashMode = .off,
         completion: @escaping (Result<Data, Error>) -> Void
     ) {
         sessionQueue.async { [weak self] in
@@ -73,8 +74,14 @@ final class CameraService: NSObject {
                 settings = AVCapturePhotoSettings()
             }
             settings.photoQualityPrioritization = .quality
-            if self.photoOutput.supportedFlashModes.contains(flashMode) {
-                settings.flashMode = flashMode
+            let requestedFlash: AVCaptureDevice.FlashMode
+            switch flashMode {
+            case .off: requestedFlash = .off
+            case .auto: requestedFlash = .auto
+            case .on: requestedFlash = .on
+            }
+            if self.photoOutput.supportedFlashModes.contains(requestedFlash) {
+                settings.flashMode = requestedFlash
             }
 
             let processor = PhotoCaptureProcessor { [weak self] result in
@@ -85,6 +92,82 @@ final class CameraService: NSObject {
             }
             self.inFlightCaptureProcessors[settings.uniqueID] = processor
             self.photoOutput.capturePhoto(with: settings, delegate: processor)
+        }
+    }
+
+    func switchCamera() {
+        sessionQueue.async { [weak self] in
+            guard let self, let currentInput = self.activeInput else { return }
+            let nextPosition: AVCaptureDevice.Position = currentInput.device.position == .back ? .front : .back
+            guard let nextDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: nextPosition) else {
+                return
+            }
+
+            do {
+                let nextInput = try AVCaptureDeviceInput(device: nextDevice)
+                self.session.beginConfiguration()
+                self.session.removeInput(currentInput)
+                if self.session.canAddInput(nextInput) {
+                    self.session.addInput(nextInput)
+                } else {
+                    self.session.addInput(currentInput)
+                }
+                self.session.commitConfiguration()
+                self.sendControlState()
+            } catch {
+                self.send(.unavailable(error.localizedDescription))
+            }
+        }
+    }
+
+    func setZoomFactor(_ requestedFactor: CGFloat) {
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.activeInput?.device else { return }
+            do {
+                try device.lockForConfiguration()
+                device.videoZoomFactor = min(max(requestedFactor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+                device.unlockForConfiguration()
+                self.sendControlState()
+            } catch {
+                self.send(.unavailable(error.localizedDescription))
+            }
+        }
+    }
+
+    func focusAndExpose(at point: CGPoint) {
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.activeInput?.device else { return }
+            do {
+                try device.lockForConfiguration()
+                if device.isFocusPointOfInterestSupported {
+                    device.focusPointOfInterest = point
+                    device.focusMode = device.isFocusModeSupported(.continuousAutoFocus) ? .continuousAutoFocus : .autoFocus
+                }
+                if device.isExposurePointOfInterestSupported {
+                    device.exposurePointOfInterest = point
+                    device.exposureMode = device.isExposureModeSupported(.continuousAutoExposure) ? .continuousAutoExposure : .autoExpose
+                }
+                device.unlockForConfiguration()
+            } catch {
+                self.send(.unavailable(error.localizedDescription))
+            }
+        }
+    }
+
+    func setExposureBias(_ requestedBias: Float) {
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.activeInput?.device else { return }
+            do {
+                try device.lockForConfiguration()
+                device.setExposureTargetBias(
+                    min(max(requestedBias, device.minExposureTargetBias), device.maxExposureTargetBias),
+                    completionHandler: nil
+                )
+                device.unlockForConfiguration()
+                self.sendControlState()
+            } catch {
+                self.send(.unavailable(error.localizedDescription))
+            }
         }
     }
 
@@ -114,6 +197,7 @@ final class CameraService: NSObject {
             session.addOutput(photoOutput)
             photoOutput.maxPhotoQualityPrioritization = .quality
             isConfigured = true
+            sendControlState()
         } catch {
             send(.unavailable(error.localizedDescription))
         }
@@ -122,6 +206,28 @@ final class CameraService: NSObject {
     private func send(_ state: CameraSessionState) {
         DispatchQueue.main.async { [weak self] in
             self?.onSessionStateChanged?(state)
+        }
+    }
+
+    private var activeInput: AVCaptureDeviceInput? {
+        session.inputs.compactMap { $0 as? AVCaptureDeviceInput }.first
+    }
+
+    private func sendControlState() {
+        guard let device = activeInput?.device else { return }
+        let position: CameraPosition = device.position == .front ? .front : .back
+        let state = CameraControlState(
+            position: position,
+            zoomFactor: device.videoZoomFactor,
+            minimumZoomFactor: device.minAvailableVideoZoomFactor,
+            maximumZoomFactor: device.maxAvailableVideoZoomFactor,
+            minimumExposureBias: device.minExposureTargetBias,
+            maximumExposureBias: device.maxExposureTargetBias,
+            exposureBias: device.exposureTargetBias,
+            hasFlash: device.hasFlash && !photoOutput.supportedFlashModes.isEmpty
+        )
+        DispatchQueue.main.async { [weak self] in
+            self?.onControlStateChanged?(state)
         }
     }
 

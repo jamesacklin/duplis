@@ -14,14 +14,31 @@ final class CameraModel: ObservableObject {
     @Published private(set) var isCapturing = false
     @Published private(set) var recentCapture: UIImage?
     @Published var captureErrorMessage: String?
+    @Published private(set) var cameraPosition: CameraPosition = .back
+    @Published private(set) var zoomFactor: CGFloat = 1
+    @Published private(set) var zoomPresets: [ZoomPreset] = []
+    @Published private(set) var minimumExposureBias: Float = -2
+    @Published private(set) var maximumExposureBias: Float = 2
+    @Published private(set) var exposureBias: Float = 0
+    @Published var flashMode: CameraFlashMode = .off
+    @Published var timer: CameraTimer = .off
+    @Published var aspectRatio: CaptureAspectRatio = .fourThree
+    @Published private(set) var focusIndicatorPoint: CGPoint?
+    @Published private(set) var hasFlash = false
 
     let service = CameraService()
     private let photoLibraryService = PhotoLibraryService()
+    private var pinchStartZoomFactor: CGFloat = 1
+    private var timerTask: Task<Void, Never>?
+    @Published private(set) var timerCountdown: Int?
 
     init() {
         authorization = service.authorization
         service.onSessionStateChanged = { [weak self] state in
             self?.sessionState = state
+        }
+        service.onControlStateChanged = { [weak self] state in
+            self?.apply(state)
         }
     }
 
@@ -80,21 +97,50 @@ final class CameraModel: ObservableObject {
         opacityHUDText = nil
     }
 
+    func triggerShutter() {
+        guard !isCapturing, timerCountdown == nil else { return }
+        guard timer != .off else {
+            capturePhoto()
+            return
+        }
+
+        timerTask?.cancel()
+        let duration = timer.rawValue
+        timerTask = Task { [weak self] in
+            guard let self else { return }
+            for remaining in stride(from: duration, through: 1, by: -1) {
+                guard !Task.isCancelled else { return }
+                self.timerCountdown = remaining
+                try? await Task.sleep(for: .seconds(1))
+            }
+            guard !Task.isCancelled else { return }
+            self.timerCountdown = nil
+            self.capturePhoto()
+        }
+    }
+
+    func cancelTimer() {
+        timerTask?.cancel()
+        timerTask = nil
+        timerCountdown = nil
+    }
+
     func capturePhoto() {
         guard !isCapturing else { return }
         isCapturing = true
         captureErrorMessage = nil
 
-        service.capturePhoto { [weak self] result in
+        service.capturePhoto(flashMode: hasFlash ? flashMode : .off) { [weak self] result in
             guard let self else { return }
             switch result {
             case let .success(data):
-                self.photoLibraryService.savePhotoData(data) { [weak self] saveResult in
+                let outputData = AspectCropper.croppedPhotoData(data, to: self.aspectRatio)
+                self.photoLibraryService.savePhotoData(outputData) { [weak self] saveResult in
                     guard let self else { return }
                     self.isCapturing = false
                     switch saveResult {
                     case .success:
-                        self.recentCapture = UIImage(data: data)
+                        self.recentCapture = UIImage(data: outputData)
                     case let .failure(error):
                         self.captureErrorMessage = error.localizedDescription
                     }
@@ -104,6 +150,49 @@ final class CameraModel: ObservableObject {
                 self.captureErrorMessage = error.localizedDescription
             }
         }
+    }
+
+    func switchCamera() {
+        cancelTimer()
+        service.switchCamera()
+    }
+
+    func selectZoomPreset(_ preset: ZoomPreset) {
+        service.setZoomFactor(preset.factor)
+    }
+
+    func setExposureBias(_ bias: Float) {
+        exposureBias = min(max(bias, minimumExposureBias), maximumExposureBias)
+        service.setExposureBias(exposureBias)
+    }
+
+    func handlePinch(scale: CGFloat, state: UIGestureRecognizer.State) {
+        if state == .began {
+            pinchStartZoomFactor = zoomFactor
+        }
+        if state == .began || state == .changed {
+            service.setZoomFactor(pinchStartZoomFactor * scale)
+        }
+    }
+
+    func focus(at devicePoint: CGPoint, displayPoint: CGPoint) {
+        focusIndicatorPoint = displayPoint
+        service.focusAndExpose(at: devicePoint)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            self?.focusIndicatorPoint = nil
+        }
+    }
+
+    private func apply(_ state: CameraControlState) {
+        cameraPosition = state.position
+        zoomFactor = state.zoomFactor
+        zoomPresets = state.zoomPresets
+        minimumExposureBias = state.minimumExposureBias
+        maximumExposureBias = state.maximumExposureBias
+        exposureBias = state.exposureBias
+        hasFlash = state.hasFlash
+        if !state.hasFlash { flashMode = .off }
     }
 
     nonisolated static func clampedOpacity(_ opacity: CGFloat) -> CGFloat {
