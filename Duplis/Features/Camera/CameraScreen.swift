@@ -873,6 +873,7 @@ private struct FrameAlignmentGuideOverlay: View {
 
             Text(guidance.instruction)
                 .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 16)
