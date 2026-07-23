@@ -139,10 +139,13 @@ struct CameraScreen: View {
         containerSize: CGSize,
         safeAreaInsets: EdgeInsets
     ) -> some View {
-        let topY = max(safeAreaInsets.top + 28, viewfinderFrame.minY / 2)
-        let shutterY = min(
-            containerSize.height - safeAreaInsets.bottom - 44,
-            viewfinderFrame.maxY + (containerSize.height - viewfinderFrame.maxY) / 2
+        let topY = max(
+            safeAreaInsets.top + 28,
+            min(containerSize.height * 0.075, 72)
+        )
+        let shutterY = containerSize.height - max(
+            safeAreaInsets.bottom + 44,
+            64
         )
 
         return ZStack {
@@ -177,16 +180,17 @@ struct CameraScreen: View {
         safeAreaInsets: EdgeInsets
     ) -> some View {
         let railHalfWidth: CGFloat = 38
-        let minimumDeviceEdgeInset: CGFloat = 78
+        let controlEdgeInset = min(
+            max(containerSize.width * 0.13, 96),
+            132
+        )
         let leadingX = max(
-            viewfinderFrame.minX + railHalfWidth,
             safeAreaInsets.leading + railHalfWidth,
-            minimumDeviceEdgeInset
+            controlEdgeInset
         )
         let trailingX = min(
-            viewfinderFrame.maxX - railHalfWidth,
             containerSize.width - safeAreaInsets.trailing - railHalfWidth,
-            containerSize.width - minimumDeviceEdgeInset
+            containerSize.width - controlEdgeInset
         )
 
         return ZStack {
@@ -194,7 +198,7 @@ struct CameraScreen: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 10)
                 .background(.black.opacity(0.34), in: Capsule())
-                .position(x: leadingX, y: viewfinderFrame.midY)
+                .position(x: leadingX, y: containerSize.height / 2)
 
             VStack(spacing: 26) {
                 referencePicker
@@ -204,7 +208,7 @@ struct CameraScreen: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 12)
             .background(.black.opacity(0.34), in: Capsule())
-            .position(x: trailingX, y: viewfinderFrame.midY)
+            .position(x: trailingX, y: containerSize.height / 2)
 
             if let countdown = model.timerCountdown {
                 timerCountdown(countdown)
