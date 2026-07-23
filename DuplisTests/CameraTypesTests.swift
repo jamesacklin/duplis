@@ -25,6 +25,36 @@ final class CameraTypesTests: XCTestCase {
         XCTAssertEqual(CaptureAspectRatio.square.ratio, 1, accuracy: 0.0001)
     }
 
+    func testFirstRunTutorialCompletionPersists() {
+        let suiteName = "CameraTypesTests.firstRunTutorial"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settings = AppSettings(userDefaults: defaults)
+        XCTAssertFalse(settings.hasCompletedFirstRunTutorial)
+
+        settings.completeFirstRunTutorial()
+
+        XCTAssertTrue(settings.hasCompletedFirstRunTutorial)
+        XCTAssertTrue(AppSettings(userDefaults: defaults).hasCompletedFirstRunTutorial)
+    }
+
+    func testCameraChromeAnchorsDoNotDependOnAspectRatio() {
+        let topY = CameraChromeLayout.portraitTopY(containerHeight: 844, safeAreaTop: 0)
+        let shutterY = CameraChromeLayout.portraitShutterY(containerHeight: 844, safeAreaBottom: 0)
+        let landscapeX = CameraChromeLayout.landscapeControlX(
+            containerWidth: 844,
+            safeAreaLeading: 0,
+            safeAreaTrailing: 0
+        )
+
+        XCTAssertEqual(topY, 63.3, accuracy: 0.001)
+        XCTAssertEqual(shutterY, 780, accuracy: 0.001)
+        XCTAssertEqual(landscapeX.leading, 109.72, accuracy: 0.001)
+        XCTAssertEqual(landscapeX.trailing, 734.28, accuracy: 0.001)
+    }
+
     func testPortraitViewfinderUsesFullWidthAndSelectedAspectRatio() {
         let frame = ViewfinderLayout.frame(
             in: CGSize(width: 390, height: 844),

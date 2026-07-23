@@ -28,12 +28,46 @@ enum ViewfinderLayout {
     }
 }
 
+enum CameraChromeLayout {
+    static func portraitTopY(containerHeight: CGFloat, safeAreaTop: CGFloat) -> CGFloat {
+        max(safeAreaTop + 28, min(containerHeight * 0.075, 72))
+    }
+
+    static func portraitShutterY(containerHeight: CGFloat, safeAreaBottom: CGFloat) -> CGFloat {
+        containerHeight - max(safeAreaBottom + 44, 64)
+    }
+
+    static func landscapeControlX(
+        containerWidth: CGFloat,
+        safeAreaLeading: CGFloat,
+        safeAreaTrailing: CGFloat
+    ) -> (leading: CGFloat, trailing: CGFloat) {
+        let railHalfWidth: CGFloat = 38
+        let controlEdgeInset = min(max(containerWidth * 0.13, 96), 132)
+        return (
+            max(safeAreaLeading + railHalfWidth, controlEdgeInset),
+            min(containerWidth - safeAreaTrailing - railHalfWidth, containerWidth - controlEdgeInset)
+        )
+    }
+}
+
+private enum FirstRunTutorialStep: Int, CaseIterable {
+    case reference
+    case opacity
+    case controls
+
+    var next: FirstRunTutorialStep? {
+        FirstRunTutorialStep(rawValue: rawValue + 1)
+    }
+}
+
 struct CameraScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = CameraModel()
     @StateObject private var settings = AppSettings()
     @State private var selectedReference: PhotosPickerItem?
     @State private var overlayGestureStartOpacity: CGFloat?
+    @State private var tutorialStep: FirstRunTutorialStep = .reference
 
     var body: some View {
         GeometryReader { proxy in
@@ -56,6 +90,18 @@ struct CameraScreen: View {
                         safeAreaInsets: proxy.safeAreaInsets
                     )
                 }
+
+                if shouldShowFirstRunTutorial {
+                    FirstRunTutorialOverlay(
+                        step: tutorialStep,
+                        viewfinderFrame: viewfinderFrame,
+                        containerSize: proxy.size,
+                        safeAreaInsets: proxy.safeAreaInsets,
+                        onNext: advanceTutorial,
+                        onSkip: completeTutorial
+                    )
+                    .transition(.opacity)
+                }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -70,7 +116,14 @@ struct CameraScreen: View {
         }
         .task { model.start() }
         .onChange(of: selectedReference) { _, newValue in
-            Task { await model.loadReference(from: newValue) }
+            Task {
+                await model.loadReference(from: newValue)
+                if model.referenceImage != nil, tutorialStep == .reference {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        tutorialStep = .opacity
+                    }
+                }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -139,13 +192,13 @@ struct CameraScreen: View {
         containerSize: CGSize,
         safeAreaInsets: EdgeInsets
     ) -> some View {
-        let topY = max(
-            safeAreaInsets.top + 28,
-            min(containerSize.height * 0.075, 72)
+        let topY = CameraChromeLayout.portraitTopY(
+            containerHeight: containerSize.height,
+            safeAreaTop: safeAreaInsets.top
         )
-        let shutterY = containerSize.height - max(
-            safeAreaInsets.bottom + 44,
-            64
+        let shutterY = CameraChromeLayout.portraitShutterY(
+            containerHeight: containerSize.height,
+            safeAreaBottom: safeAreaInsets.bottom
         )
 
         return ZStack {
@@ -179,18 +232,10 @@ struct CameraScreen: View {
         containerSize: CGSize,
         safeAreaInsets: EdgeInsets
     ) -> some View {
-        let railHalfWidth: CGFloat = 38
-        let controlEdgeInset = min(
-            max(containerSize.width * 0.13, 96),
-            132
-        )
-        let leadingX = max(
-            safeAreaInsets.leading + railHalfWidth,
-            controlEdgeInset
-        )
-        let trailingX = min(
-            containerSize.width - safeAreaInsets.trailing - railHalfWidth,
-            containerSize.width - controlEdgeInset
+        let controlX = CameraChromeLayout.landscapeControlX(
+            containerWidth: containerSize.width,
+            safeAreaLeading: safeAreaInsets.leading,
+            safeAreaTrailing: safeAreaInsets.trailing
         )
 
         return ZStack {
@@ -198,7 +243,7 @@ struct CameraScreen: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 10)
                 .background(.black.opacity(0.34), in: Capsule())
-                .position(x: leadingX, y: containerSize.height / 2)
+                .position(x: controlX.leading, y: containerSize.height / 2)
 
             VStack(spacing: 26) {
                 referencePicker
@@ -208,7 +253,7 @@ struct CameraScreen: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 12)
             .background(.black.opacity(0.34), in: Capsule())
-            .position(x: trailingX, y: containerSize.height / 2)
+            .position(x: controlX.trailing, y: containerSize.height / 2)
 
             if let countdown = model.timerCountdown {
                 timerCountdown(countdown)
@@ -414,9 +459,36 @@ struct CameraScreen: View {
             .onEnded { _ in
                 if overlayGestureStartOpacity != nil {
                     model.finishOpacityAdjustment()
+                    if tutorialStep == .opacity {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            tutorialStep = .controls
+                        }
+                    }
                 }
                 overlayGestureStartOpacity = nil
             }
+    }
+
+    private var shouldShowFirstRunTutorial: Bool {
+        !settings.hasCompletedFirstRunTutorial
+            && model.authorization == .authorized
+            && model.sessionState == .running
+    }
+
+    private func advanceTutorial() {
+        guard let next = tutorialStep.next else {
+            completeTutorial()
+            return
+        }
+        withAnimation(.easeInOut(duration: 0.25)) {
+            tutorialStep = next
+        }
+    }
+
+    private func completeTutorial() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            settings.completeFirstRunTutorial()
+        }
     }
 
     private var permissionView: some View {
@@ -444,4 +516,215 @@ struct CameraScreen: View {
 
 #Preview {
     CameraScreen()
+}
+
+private struct FirstRunTutorialOverlay: View {
+    let step: FirstRunTutorialStep
+    let viewfinderFrame: CGRect
+    let containerSize: CGSize
+    let safeAreaInsets: EdgeInsets
+    let onNext: () -> Void
+    let onSkip: () -> Void
+
+    var body: some View {
+        ZStack {
+            spotlightScrim
+                .allowsHitTesting(false)
+
+            spotlightOutlines
+                .allowsHitTesting(false)
+
+            tutorialCard
+                .frame(maxWidth: 340)
+                .position(x: containerSize.width / 2, y: containerSize.height / 2)
+        }
+        .frame(width: containerSize.width, height: containerSize.height)
+        .foregroundStyle(.white)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Camera tutorial")
+    }
+
+    private var spotlightScrim: some View {
+        Color.black.opacity(0.48)
+            .mask {
+                Rectangle()
+                    .overlay {
+                        ForEach(Array(spotlightFrames.enumerated()), id: \.offset) { _, frame in
+                            RoundedRectangle(cornerRadius: spotlightCornerRadius, style: .continuous)
+                                .frame(width: frame.width, height: frame.height)
+                                .position(x: frame.midX, y: frame.midY)
+                                .blendMode(.destinationOut)
+                        }
+                    }
+                    .compositingGroup()
+            }
+    }
+
+    private var spotlightOutlines: some View {
+        ZStack {
+            ForEach(Array(spotlightFrames.enumerated()), id: \.offset) { _, frame in
+                RoundedRectangle(cornerRadius: spotlightCornerRadius, style: .continuous)
+                    .stroke(.yellow, lineWidth: 2)
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
+                    .shadow(color: .yellow.opacity(0.55), radius: 8)
+            }
+        }
+    }
+
+    private var tutorialCard: some View {
+        VStack(spacing: 14) {
+            Image(systemName: stepIcon)
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.yellow)
+                .frame(height: 34)
+
+            Text(stepTitle)
+                .font(.title3.weight(.bold))
+
+            Text(stepMessage)
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.82))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if step == .opacity {
+                swipeIndicator
+            }
+
+            HStack(spacing: 14) {
+                Button("Skip", action: onSkip)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.72))
+                    .accessibilityIdentifier("tutorialSkip")
+
+                Spacer()
+
+                HStack(spacing: 5) {
+                    ForEach(FirstRunTutorialStep.allCases, id: \.rawValue) { item in
+                        Capsule()
+                            .fill(item == step ? Color.yellow : Color.white.opacity(0.28))
+                            .frame(width: item == step ? 16 : 6, height: 6)
+                    }
+                }
+                .accessibilityHidden(true)
+
+                Spacer()
+
+                Button(step.next == nil ? "Done" : "Next", action: onNext)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.yellow, in: Capsule())
+                    .accessibilityIdentifier(step.next == nil ? "tutorialDone" : "tutorialNext")
+            }
+        }
+        .padding(20)
+        .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(.white.opacity(0.14), lineWidth: 1)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private var swipeIndicator: some View {
+        PhaseAnimator([false, true]) { phase in
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.up")
+                Text("Swipe vertically")
+                    .font(.caption.weight(.semibold))
+                Image(systemName: "chevron.down")
+            }
+            .foregroundStyle(.yellow)
+            .offset(y: phase ? 3 : -3)
+        } animation: { _ in
+            .easeInOut(duration: 0.7)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var spotlightFrames: [CGRect] {
+        let isLandscape = containerSize.width > containerSize.height
+        switch step {
+        case .reference:
+            let anchor: CGPoint
+            if isLandscape {
+                let controlX = CameraChromeLayout.landscapeControlX(
+                    containerWidth: containerSize.width,
+                    safeAreaLeading: safeAreaInsets.leading,
+                    safeAreaTrailing: safeAreaInsets.trailing
+                )
+                anchor = CGPoint(x: controlX.trailing, y: containerSize.height / 2 - 80)
+            } else {
+                let shutterY = CameraChromeLayout.portraitShutterY(
+                    containerHeight: containerSize.height,
+                    safeAreaBottom: safeAreaInsets.bottom
+                )
+                anchor = CGPoint(x: containerSize.width / 2 - 78, y: shutterY)
+            }
+            return [CGRect(x: anchor.x - 32, y: anchor.y - 32, width: 64, height: 64)]
+
+        case .opacity:
+            return [viewfinderFrame.insetBy(dx: 8, dy: 8)]
+
+        case .controls:
+            if isLandscape {
+                let controlX = CameraChromeLayout.landscapeControlX(
+                    containerWidth: containerSize.width,
+                    safeAreaLeading: safeAreaInsets.leading,
+                    safeAreaTrailing: safeAreaInsets.trailing
+                )
+                return [
+                    CGRect(x: controlX.leading - 42, y: containerSize.height / 2 - 124, width: 84, height: 248),
+                    CGRect(x: controlX.trailing - 42, y: containerSize.height / 2 - 116, width: 84, height: 232)
+                ]
+            }
+
+            let topY = CameraChromeLayout.portraitTopY(
+                containerHeight: containerSize.height,
+                safeAreaTop: safeAreaInsets.top
+            )
+            let shutterY = CameraChromeLayout.portraitShutterY(
+                containerHeight: containerSize.height,
+                safeAreaBottom: safeAreaInsets.bottom
+            )
+            return [
+                CGRect(x: containerSize.width / 2 - 126, y: topY - 30, width: 252, height: 60),
+                CGRect(x: containerSize.width / 2 - 112, y: shutterY - 46, width: 224, height: 92)
+            ]
+        }
+    }
+
+    private var spotlightCornerRadius: CGFloat {
+        step == .opacity ? 28 : 32
+    }
+
+    private var stepIcon: String {
+        switch step {
+        case .reference: "photo.on.rectangle.angled"
+        case .opacity: "circle.lefthalf.filled"
+        case .controls: "camera.aperture"
+        }
+    }
+
+    private var stepTitle: String {
+        switch step {
+        case .reference: "Choose a reference"
+        case .opacity: "Dial in the match"
+        case .controls: "Frame, focus, shoot"
+        }
+    }
+
+    private var stepMessage: String {
+        switch step {
+        case .reference:
+            "Tap the highlighted photo button to choose a shot you want to match. The camera remains live behind it."
+        case .opacity:
+            "Swipe up or down anywhere on the viewfinder. Reference opacity adjusts continuously from 10% to 90%."
+        case .controls:
+            "Tap to focus, pinch to zoom, or use flash, timer, grid, aspect ratio, and camera switching. The reference is never saved into your photo."
+        }
+    }
 }
