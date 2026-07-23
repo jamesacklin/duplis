@@ -55,6 +55,30 @@ final class CameraTypesTests: XCTestCase {
         XCTAssertEqual(landscapeX.trailing, 734.28, accuracy: 0.001)
     }
 
+    func testLargerMismatchedReferenceAspectFillsAndCropsToStage() {
+        let frame = ReferenceOverlayLayout.frame(
+            imageSize: CGSize(width: 1600, height: 900),
+            stageSize: CGSize(width: 390, height: 520)
+        )
+
+        XCTAssertEqual(frame.height, 520, accuracy: 0.001)
+        XCTAssertEqual(frame.width, 924.444, accuracy: 0.001)
+        XCTAssertEqual(frame.midX, 195, accuracy: 0.001)
+        XCTAssertEqual(frame.midY, 260, accuracy: 0.001)
+        XCTAssertLessThan(frame.minX, 0)
+    }
+
+    func testSmallerReferenceRemainsCenteredWithoutUpscaling() {
+        let frame = ReferenceOverlayLayout.frame(
+            imageSize: CGSize(width: 200, height: 160),
+            stageSize: CGSize(width: 390, height: 520)
+        )
+
+        XCTAssertEqual(frame.size, CGSize(width: 200, height: 160))
+        XCTAssertEqual(frame.midX, 195, accuracy: 0.001)
+        XCTAssertEqual(frame.midY, 260, accuracy: 0.001)
+    }
+
     func testPortraitViewfinderUsesFullWidthAndSelectedAspectRatio() {
         let frame = ViewfinderLayout.frame(
             in: CGSize(width: 390, height: 844),
