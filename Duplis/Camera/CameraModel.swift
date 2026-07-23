@@ -19,9 +19,13 @@ final class CameraModel: ObservableObject {
     @Published private(set) var zoomHUDText: String?
     @Published var flashMode: CameraFlashMode = .off
     @Published var timer: CameraTimer = .off
-    @Published var aspectRatio: CaptureAspectRatio = .fourThree
+    @Published var aspectRatio: CaptureAspectRatio = .fourThree {
+        didSet { refreshAlignmentConfiguration() }
+    }
     @Published private(set) var focusIndicatorPoint: CGPoint?
     @Published private(set) var hasFlash = false
+    @Published private(set) var isAlignmentModeEnabled = false
+    @Published private(set) var alignmentGuidance: FrameAlignmentGuidance = .inactive
 
     let service = CameraService()
     private let photoLibraryService = PhotoLibraryService()
@@ -38,6 +42,9 @@ final class CameraModel: ObservableObject {
         }
         service.onControlStateChanged = { [weak self] state in
             self?.apply(state)
+        }
+        service.onAlignmentGuidanceChanged = { [weak self] guidance in
+            self?.apply(guidance)
         }
     }
 
@@ -80,11 +87,13 @@ final class CameraModel: ObservableObject {
         referenceImage = image.normalizedOrientation()
         referenceOpacity = 0.5
         isReferenceVisible = true
+        refreshAlignmentConfiguration()
     }
 
     func clearReference() {
         referenceImage = nil
         opacityHUDText = nil
+        refreshAlignmentConfiguration()
     }
 
     func setReferenceOpacity(_ opacity: CGFloat, showsHUD: Bool = true) {
@@ -169,7 +178,16 @@ final class CameraModel: ObservableObject {
 
     func switchCamera() {
         cancelTimer()
+        if isAlignmentModeEnabled {
+            alignmentGuidance = referenceImage == nil ? .needsReference : .analyzing
+        }
         service.switchCamera()
+    }
+
+    func toggleAlignmentMode() {
+        isAlignmentModeEnabled.toggle()
+        refreshAlignmentConfiguration()
+        UISelectionFeedbackGenerator().selectionChanged()
     }
 
     func handlePinch(scale: CGFloat, state: UIGestureRecognizer.State) {
@@ -208,6 +226,33 @@ final class CameraModel: ObservableObject {
         maximumZoomFactor = state.maximumZoomFactor
         hasFlash = state.hasFlash
         if !state.hasFlash { flashMode = .off }
+    }
+
+    private func apply(_ guidance: FrameAlignmentGuidance) {
+        let wasAligned = alignmentGuidance.phase == .aligned
+        alignmentGuidance = guidance
+        if guidance.phase == .aligned, !wasAligned {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: guidance.instruction)
+            }
+        }
+    }
+
+    private func refreshAlignmentConfiguration() {
+        if !isAlignmentModeEnabled {
+            alignmentGuidance = .inactive
+        } else if referenceImage == nil {
+            alignmentGuidance = .needsReference
+        } else {
+            alignmentGuidance = .analyzing
+        }
+
+        service.setAlignmentConfiguration(
+            isEnabled: isAlignmentModeEnabled,
+            referenceImage: referenceImage?.cgImage,
+            captureAspectRatio: aspectRatio.ratio
+        )
     }
 
     nonisolated static func clampedOpacity(_ opacity: CGFloat) -> CGFloat {

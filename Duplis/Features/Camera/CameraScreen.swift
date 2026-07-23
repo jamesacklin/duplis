@@ -160,6 +160,10 @@ struct CameraScreen: View {
             if let focusPoint = model.focusIndicatorPoint {
                 FocusIndicatorView(point: focusPoint)
             }
+
+            if model.isAlignmentModeEnabled {
+                FrameAlignmentGuideOverlay(guidance: model.alignmentGuidance)
+            }
         }
         .clipped()
         .contentShape(Rectangle())
@@ -280,6 +284,7 @@ struct CameraScreen: View {
             timerControl
             gridControl
             aspectControl
+            alignmentControl
             referenceControl
         }
     }
@@ -290,8 +295,33 @@ struct CameraScreen: View {
             timerControl
             gridControl
             aspectControl
+            alignmentControl
             referenceControl
         }
+    }
+
+    private var alignmentControl: some View {
+        Button {
+            model.toggleAlignmentMode()
+        } label: {
+            cameraIcon("viewfinder")
+                .foregroundStyle(model.isAlignmentModeEnabled ? Color.blue : Color.white)
+                .overlay(alignment: .topTrailing) {
+                    Text("AI")
+                        .font(.system(size: 7, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 2)
+                        .background(.blue, in: Capsule())
+                        .offset(x: 2, y: -2)
+                }
+        }
+        .accessibilityLabel(model.isAlignmentModeEnabled ? "Turn off AI alignment" : "Turn on AI alignment")
+        .accessibilityHint(
+            model.referenceImage == nil
+                ? "Choose a reference photo to receive frame guidance."
+                : "Compares the live camera with your reference photo."
+        )
     }
 
     private var flashControl: some View {
@@ -738,5 +768,128 @@ private struct FirstRunTutorialOverlay: View {
         case .controls:
             "Tap to focus, pinch to zoom, or use flash, timer, grid, aspect ratio, and camera switching. The reference is never saved into your photo."
         }
+    }
+}
+
+private struct FrameAlignmentGuideOverlay: View {
+    let guidance: FrameAlignmentGuidance
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                switch guidance.phase {
+                case .guiding, .aligned:
+                    alignmentReticle(in: proxy.size)
+                    guidanceBadge
+                        .position(x: proxy.size.width / 2, y: proxy.size.height - 34)
+
+                case .needsReference, .analyzing, .searching, .unavailable:
+                    stateBadge
+                        .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+
+                case .inactive:
+                    EmptyView()
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(guidance.instruction)
+    }
+
+    private func alignmentReticle(in size: CGSize) -> some View {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let travel = min(size.width, size.height) * 0.22
+        let targetOffset = CGPoint(
+            x: clamped(guidance.visualOffset.x / 0.25) * travel,
+            y: clamped(guidance.visualOffset.y / 0.25) * travel
+        )
+        let targetCenter = CGPoint(
+            x: center.x + targetOffset.x,
+            y: center.y + targetOffset.y
+        )
+        let targetScale = min(max(guidance.scale, 0.78), 1.24)
+        let color: Color = guidance.phase == .aligned ? .green : .blue
+
+        return ZStack {
+            Path { path in
+                path.move(to: center)
+                path.addLine(to: targetCenter)
+            }
+            .stroke(color.opacity(0.7), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+
+            Circle()
+                .stroke(.white.opacity(0.9), lineWidth: 2)
+                .frame(width: 72, height: 72)
+                .position(center)
+
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(color, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
+                .frame(width: 88 * targetScale, height: 68 * targetScale)
+                .rotationEffect(.degrees(guidance.rotationDegrees))
+                .position(targetCenter)
+                .shadow(color: color.opacity(0.55), radius: 7)
+
+            if guidance.phase == .aligned {
+                Image(systemName: "checkmark")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.green)
+                    .position(center)
+            } else if hypot(targetOffset.x, targetOffset.y) > 8 {
+                Image(systemName: "arrow.up")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(color)
+                    .rotationEffect(.radians(atan2(targetOffset.y, targetOffset.x) + .pi / 2))
+                    .position(
+                        x: center.x + targetOffset.x * 0.52,
+                        y: center.y + targetOffset.y * 0.52
+                    )
+            }
+        }
+    }
+
+    private var guidanceBadge: some View {
+        Label(
+            guidance.instruction,
+            systemImage: guidance.phase == .aligned ? "checkmark.circle.fill" : "viewfinder"
+        )
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(guidance.phase == .aligned ? Color.green : Color.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.black.opacity(0.7), in: Capsule())
+    }
+
+    private var stateBadge: some View {
+        VStack(spacing: 9) {
+            if guidance.phase == .analyzing {
+                ProgressView()
+                    .tint(.white)
+            } else {
+                Image(systemName: stateIcon)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(guidance.phase == .unavailable ? Color.orange : Color.blue)
+            }
+
+            Text(guidance.instruction)
+                .font(.caption.weight(.semibold))
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var stateIcon: String {
+        switch guidance.phase {
+        case .needsReference: "photo.badge.plus"
+        case .searching: "viewfinder"
+        case .unavailable: "exclamationmark.triangle.fill"
+        default: "viewfinder"
+        }
+    }
+
+    private func clamped(_ value: CGFloat) -> CGFloat {
+        min(max(value, -1), 1)
     }
 }
