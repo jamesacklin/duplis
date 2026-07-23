@@ -19,6 +19,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.duplis.camera
         PRODUCT_NAME: Duplis
+        TARGETED_DEVICE_FAMILY: 1
+        SUPPORTED_PLATFORMS: iphoneos iphonesimulator
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSCameraUsageDescription: Duplis uses your camera to frame and capture matched photos.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Duplis lets you choose a reference photo to match.
