@@ -300,7 +300,11 @@ struct CameraScreen: View {
                 Button {
                     model.flashMode = flash
                 } label: {
-                    Label(flash.label, systemImage: model.flashMode == flash ? "checkmark" : "")
+                    if model.flashMode == flash {
+                        Label(flash.label, systemImage: "checkmark")
+                    } else {
+                        Text(flash.label)
+                    }
                 }
             }
         } label: {
@@ -317,7 +321,11 @@ struct CameraScreen: View {
                 Button {
                     model.timer = timer
                 } label: {
-                    Label(timer.label, systemImage: model.timer == timer ? "checkmark" : "")
+                    if model.timer == timer {
+                        Label(timer.label, systemImage: "checkmark")
+                    } else {
+                        Text(timer.label)
+                    }
                 }
             }
         } label: {
@@ -342,7 +350,11 @@ struct CameraScreen: View {
                 Button {
                     model.aspectRatio = aspect
                 } label: {
-                    Label(aspect.label, systemImage: model.aspectRatio == aspect ? "checkmark" : "")
+                    if model.aspectRatio == aspect {
+                        Label(aspect.label, systemImage: "checkmark")
+                    } else {
+                        Text(aspect.label)
+                    }
                 }
             }
         } label: {
