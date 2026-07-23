@@ -176,22 +176,35 @@ struct CameraScreen: View {
         containerSize: CGSize,
         safeAreaInsets: EdgeInsets
     ) -> some View {
-        let leadingX = max(safeAreaInsets.leading + 32, viewfinderFrame.minX / 2)
+        let railHalfWidth: CGFloat = 38
+        let minimumDeviceEdgeInset: CGFloat = 78
+        let leadingX = max(
+            viewfinderFrame.minX + railHalfWidth,
+            safeAreaInsets.leading + railHalfWidth,
+            minimumDeviceEdgeInset
+        )
         let trailingX = min(
-            containerSize.width - safeAreaInsets.trailing - 32,
-            viewfinderFrame.maxX + (containerSize.width - viewfinderFrame.maxX) / 2
+            viewfinderFrame.maxX - railHalfWidth,
+            containerSize.width - safeAreaInsets.trailing - railHalfWidth,
+            containerSize.width - minimumDeviceEdgeInset
         )
 
         return ZStack {
             landscapeUtilityControls
-            .position(x: leadingX, y: containerSize.height / 2)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 10)
+                .background(.black.opacity(0.34), in: Capsule())
+                .position(x: leadingX, y: viewfinderFrame.midY)
 
             VStack(spacing: 26) {
                 referencePicker
                 shutterButton
                 switchCameraButton
             }
-            .position(x: trailingX, y: containerSize.height / 2)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 12)
+            .background(.black.opacity(0.34), in: Capsule())
+            .position(x: trailingX, y: viewfinderFrame.midY)
 
             if let countdown = model.timerCountdown {
                 timerCountdown(countdown)
