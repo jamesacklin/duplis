@@ -2,6 +2,32 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
+enum ViewfinderLayout {
+    static func frame(in container: CGSize, aspectRatio: CaptureAspectRatio) -> CGRect {
+        guard container.width > 0, container.height > 0 else { return .zero }
+
+        let size: CGSize
+        if container.width > container.height {
+            size = CGSize(
+                width: min(container.width, container.height * aspectRatio.ratio),
+                height: container.height
+            )
+        } else {
+            size = CGSize(
+                width: container.width,
+                height: min(container.height, container.width * aspectRatio.ratio)
+            )
+        }
+
+        return CGRect(
+            x: (container.width - size.width) / 2,
+            y: (container.height - size.height) / 2,
+            width: size.width,
+            height: size.height
+        )
+    }
+}
+
 struct CameraScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = CameraModel()
@@ -11,44 +37,27 @@ struct CameraScreen: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let viewfinderFrame = ViewfinderLayout.frame(in: proxy.size, aspectRatio: model.aspectRatio)
             ZStack {
-                CameraPreview(
-                    session: model.service.session,
-                    onFocusRequested: { devicePoint, displayPoint in
-                        model.focus(at: devicePoint, displayPoint: displayPoint)
-                    },
-                    onPinch: { scale, state in
-                        model.handlePinch(scale: scale, state: state)
-                    }
-                )
-                .frame(width: proxy.size.width, height: proxy.size.height)
+                Color.black
 
-                if let image = model.referenceImage, model.isReferenceVisible {
-                    ReferenceOverlayView(image: image, opacity: model.referenceOpacity)
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                }
-
-                if settings.showsGrid {
-                    GridView()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                }
-
-                if let focusPoint = model.focusIndicatorPoint {
-                    FocusIndicatorView(point: focusPoint)
-                }
+                viewfinder
+                    .frame(width: viewfinderFrame.width, height: viewfinderFrame.height)
+                    .position(x: viewfinderFrame.midX, y: viewfinderFrame.midY)
 
                 if model.authorization != .authorized {
                     permissionView
                 } else if case let .unavailable(message) = model.sessionState {
                     unavailableView(message)
                 } else {
-                    cameraChrome
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                    cameraChrome(
+                        viewfinderFrame: viewfinderFrame,
+                        containerSize: proxy.size,
+                        safeAreaInsets: proxy.safeAreaInsets
+                    )
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .background(.black)
-            .simultaneousGesture(overlayOpacityGesture)
         }
         .ignoresSafeArea()
         .alert("Couldn’t Save Photo", isPresented: Binding(
@@ -72,200 +81,277 @@ struct CameraScreen: View {
         }
     }
 
-    private var cameraChrome: some View {
-        VStack(spacing: 12) {
-            topControls
+    private var viewfinder: some View {
+        ZStack {
+            CameraPreview(
+                session: model.service.session,
+                onFocusRequested: { devicePoint, displayPoint in
+                    model.focus(at: devicePoint, displayPoint: displayPoint)
+                },
+                onPinch: { scale, state in
+                    model.handlePinch(scale: scale, state: state)
+                },
+                onRotationAngleChanged: { angle in
+                    model.setVideoRotationAngle(angle)
+                }
+            )
 
-            if let countdown = model.timerCountdown {
-                Text("\(countdown)")
-                    .font(.system(size: 72, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.65), radius: 8)
-                    .accessibilityLabel("Timer: \(countdown) seconds")
-                    .onTapGesture { model.cancelTimer() }
+            if let image = model.referenceImage, model.isReferenceVisible {
+                ReferenceOverlayView(image: image, opacity: model.referenceOpacity)
             }
 
-            if model.referenceImage != nil {
-                referenceOpacityControl
+            if settings.showsGrid {
+                GridView()
             }
 
-            Spacer()
-
-            VStack(spacing: 12) {
-                if let text = model.opacityHUDText {
-                    OpacityHUD(text: text)
-                }
-
-                if model.focusIndicatorPoint != nil {
-                    exposureControl
-                }
-
-                zoomControls
-                shutterControls
+            if let focusPoint = model.focusIndicatorPoint {
+                FocusIndicatorView(point: focusPoint)
             }
         }
+        .clipped()
+        .contentShape(Rectangle())
+        .simultaneousGesture(overlayOpacityGesture)
+    }
+
+    @ViewBuilder
+    private func cameraChrome(
+        viewfinderFrame: CGRect,
+        containerSize: CGSize,
+        safeAreaInsets: EdgeInsets
+    ) -> some View {
+        if containerSize.width > containerSize.height {
+            landscapeChrome(
+                viewfinderFrame: viewfinderFrame,
+                containerSize: containerSize,
+                safeAreaInsets: safeAreaInsets
+            )
+        } else {
+            portraitChrome(
+                viewfinderFrame: viewfinderFrame,
+                containerSize: containerSize,
+                safeAreaInsets: safeAreaInsets
+            )
+        }
+    }
+
+    private func portraitChrome(
+        viewfinderFrame: CGRect,
+        containerSize: CGSize,
+        safeAreaInsets: EdgeInsets
+    ) -> some View {
+        let topY = max(safeAreaInsets.top + 28, viewfinderFrame.minY / 2)
+        let shutterY = min(
+            containerSize.height - safeAreaInsets.bottom - 44,
+            viewfinderFrame.maxY + (containerSize.height - viewfinderFrame.maxY) / 2
+        )
+
+        return ZStack {
+            topControls
+                .position(x: containerSize.width / 2, y: topY)
+
+            if let countdown = model.timerCountdown {
+                timerCountdown(countdown)
+                    .position(x: viewfinderFrame.midX, y: viewfinderFrame.midY)
+            }
+
+            if let text = model.opacityHUDText {
+                OpacityHUD(text: text)
+                    .position(x: viewfinderFrame.midX, y: viewfinderFrame.minY + 42)
+            }
+
+            if let text = model.zoomHUDText {
+                OpacityHUD(text: text)
+                    .position(x: viewfinderFrame.midX, y: viewfinderFrame.maxY - 32)
+            }
+
+            shutterControls
+                .position(x: containerSize.width / 2, y: shutterY)
+        }
+        .frame(width: containerSize.width, height: containerSize.height)
         .foregroundStyle(.white)
-        .padding(.horizontal, 16)
-        .safeAreaPadding(.top, 8)
-        .safeAreaPadding(.bottom, 12)
+    }
+
+    private func landscapeChrome(
+        viewfinderFrame: CGRect,
+        containerSize: CGSize,
+        safeAreaInsets: EdgeInsets
+    ) -> some View {
+        let leadingX = max(safeAreaInsets.leading + 32, viewfinderFrame.minX / 2)
+        let trailingX = min(
+            containerSize.width - safeAreaInsets.trailing - 32,
+            viewfinderFrame.maxX + (containerSize.width - viewfinderFrame.maxX) / 2
+        )
+
+        return ZStack {
+            landscapeUtilityControls
+            .position(x: leadingX, y: containerSize.height / 2)
+
+            VStack(spacing: 26) {
+                referencePicker
+                shutterButton
+                switchCameraButton
+            }
+            .position(x: trailingX, y: containerSize.height / 2)
+
+            if let countdown = model.timerCountdown {
+                timerCountdown(countdown)
+                    .position(x: viewfinderFrame.midX, y: viewfinderFrame.midY)
+            }
+
+            if let text = model.opacityHUDText {
+                OpacityHUD(text: text)
+                    .position(x: viewfinderFrame.midX, y: viewfinderFrame.minY + 36)
+            }
+
+            if let text = model.zoomHUDText {
+                OpacityHUD(text: text)
+                    .position(x: viewfinderFrame.midX, y: viewfinderFrame.maxY - 32)
+            }
+        }
+        .frame(width: containerSize.width, height: containerSize.height)
+        .foregroundStyle(.white)
     }
 
     private var topControls: some View {
-        HStack(spacing: 14) {
-            Menu {
-                ForEach(CameraFlashMode.allCases) { flash in
-                    Button {
-                        model.flashMode = flash
-                    } label: {
-                        Label(flash.label, systemImage: model.flashMode == flash ? "checkmark" : "")
-                    }
-                }
-            } label: {
-                cameraIcon(model.flashMode == .off ? "bolt.slash.fill" : "bolt.fill")
-            }
-            .disabled(!model.hasFlash)
-            .opacity(model.hasFlash ? 1 : 0.45)
-            .accessibilityLabel("Flash, \(model.flashMode.label)")
+        HStack(spacing: 6) {
+            flashControl
+            timerControl
+            gridControl
+            aspectControl
+            referenceControl
+        }
+    }
 
-            Menu {
-                ForEach(CameraTimer.allCases) { timer in
-                    Button {
-                        model.timer = timer
-                    } label: {
-                        Label(timer.label, systemImage: model.timer == timer ? "checkmark" : "")
-                    }
-                }
-            } label: {
-                cameraIcon("timer")
-            }
-            .accessibilityLabel("Timer, \(model.timer.label)")
+    private var landscapeUtilityControls: some View {
+        VStack(spacing: 4) {
+            flashControl
+            timerControl
+            gridControl
+            aspectControl
+            referenceControl
+        }
+    }
 
-            Button {
-                settings.showsGrid.toggle()
-            } label: {
-                cameraIcon(settings.showsGrid ? "grid" : "grid")
-                    .opacity(settings.showsGrid ? 1 : 0.65)
-            }
-            .accessibilityLabel(settings.showsGrid ? "Hide grid" : "Show grid")
-
-            Menu {
-                ForEach(CaptureAspectRatio.allCases) { aspect in
-                    Button {
-                        model.aspectRatio = aspect
-                    } label: {
-                        Label(aspect.label, systemImage: model.aspectRatio == aspect ? "checkmark" : "")
-                    }
-                }
-            } label: {
-                Text(model.aspectRatio.label)
-                    .font(.caption.weight(.bold))
-                    .frame(width: 40, height: 36)
-                    .background(.black.opacity(0.42), in: Circle())
-            }
-            .accessibilityLabel("Aspect ratio, \(model.aspectRatio.label)")
-
-            Spacer()
-
-            if model.referenceImage != nil {
-                Menu {
-                    Button(model.isReferenceVisible ? "Hide Reference" : "Show Reference") {
-                        model.isReferenceVisible.toggle()
-                    }
-                    Button("Clear Reference", role: .destructive) {
-                        model.clearReference()
-                        selectedReference = nil
-                    }
+    private var flashControl: some View {
+        Menu {
+            ForEach(CameraFlashMode.allCases) { flash in
+                Button {
+                    model.flashMode = flash
                 } label: {
-                    cameraIcon("square.on.square")
+                    Label(flash.label, systemImage: model.flashMode == flash ? "checkmark" : "")
                 }
-                .accessibilityLabel("Reference photo controls")
             }
+        } label: {
+            cameraIcon(model.flashMode == .off ? "bolt.slash.fill" : "bolt.fill")
         }
+        .disabled(!model.hasFlash)
+        .opacity(model.hasFlash ? 1 : 0.42)
+        .accessibilityLabel("Flash, \(model.flashMode.label)")
     }
 
-    private var exposureControl: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "sun.min.fill")
-            Slider(
-                value: Binding(
-                    get: { Double(model.exposureBias) },
-                    set: { model.setExposureBias(Float($0)) }
-                ),
-                in: Double(model.minimumExposureBias)...Double(model.maximumExposureBias)
-            )
-            .frame(maxWidth: 180)
-            Image(systemName: "sun.max.fill")
+    private var timerControl: some View {
+        Menu {
+            ForEach(CameraTimer.allCases) { timer in
+                Button {
+                    model.timer = timer
+                } label: {
+                    Label(timer.label, systemImage: model.timer == timer ? "checkmark" : "")
+                }
+            }
+        } label: {
+            cameraIcon("timer")
         }
-        .font(.caption)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.black.opacity(0.55), in: Capsule())
-        .accessibilityLabel("Exposure compensation")
+        .accessibilityLabel("Timer, \(model.timer.label)")
     }
 
-    private var referenceOpacityControl: some View {
-        Text("Reference \(Int((model.referenceOpacity * 100).rounded()))%")
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(.black.opacity(0.55), in: Capsule())
-            .accessibilityElement()
-            .accessibilityLabel("Reference opacity")
-            .accessibilityValue("\(Int((model.referenceOpacity * 100).rounded())) percent")
-            .accessibilityHint("Swipe up or down to adjust in ten percent steps.")
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment:
-                    model.adjustReferenceOpacity(by: 0.1)
-                case .decrement:
-                    model.adjustReferenceOpacity(by: -0.1)
-                @unknown default:
-                    break
-                }
-            }
+    private var gridControl: some View {
+        Button {
+            settings.showsGrid.toggle()
+        } label: {
+            cameraIcon("grid")
+                .opacity(settings.showsGrid ? 1 : 0.62)
+        }
+        .accessibilityLabel(settings.showsGrid ? "Hide grid" : "Show grid")
     }
 
-    private var zoomControls: some View {
-        HStack(spacing: 10) {
-            ForEach(model.zoomPresets) { preset in
-                Button(preset.label) {
-                    model.selectZoomPreset(preset)
+    private var aspectControl: some View {
+        Menu {
+            ForEach(CaptureAspectRatio.allCases) { aspect in
+                Button {
+                    model.aspectRatio = aspect
+                } label: {
+                    Label(aspect.label, systemImage: model.aspectRatio == aspect ? "checkmark" : "")
                 }
-                .font(.caption.weight(model.zoomFactor == preset.factor ? .bold : .regular))
-                .foregroundStyle(model.zoomFactor == preset.factor ? .black : .white)
-                .frame(minWidth: 38, minHeight: 30)
-                .background(model.zoomFactor == preset.factor ? .white : .black.opacity(0.45), in: Capsule())
-                .accessibilityLabel("Zoom \(preset.label)")
             }
+        } label: {
+            Text(model.aspectRatio.label)
+                .font(.caption2.weight(.bold))
+                .frame(width: 32, height: 32)
+                .background(.black.opacity(0.48), in: Circle())
+                .frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Aspect ratio, \(model.aspectRatio.label)")
+    }
+
+    @ViewBuilder
+    private var referenceControl: some View {
+        if model.referenceImage != nil {
+            Menu {
+                Button(model.isReferenceVisible ? "Hide Reference" : "Show Reference") {
+                    model.isReferenceVisible.toggle()
+                }
+                Button("Clear Reference", role: .destructive) {
+                    model.clearReference()
+                    selectedReference = nil
+                }
+            } label: {
+                cameraIcon("square.on.square")
+            }
+            .accessibilityLabel("Reference photo controls")
         }
     }
 
     private var shutterControls: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 24) {
             referencePicker
-
-            Button { model.triggerShutter() } label: {
-                Circle()
-                    .stroke(.white, lineWidth: 4)
-                    .frame(width: 76, height: 76)
-                    .overlay {
-                        Circle()
-                            .fill(.white)
-                            .padding(6)
-                            .scaleEffect(model.isCapturing ? 0.76 : 1)
-                    }
-            }
-            .disabled(model.isCapturing || model.timerCountdown != nil)
-            .accessibilityLabel(model.isCapturing ? "Capturing photo" : "Shutter")
-
-            Button { model.switchCamera() } label: {
-                Image(systemName: "camera.rotate")
-                    .font(.title2)
-                    .frame(width: 54, height: 54)
-                    .background(.black.opacity(0.45), in: Circle())
-            }
-            .accessibilityLabel(model.cameraPosition == .back ? "Switch to front camera" : "Switch to rear camera")
+            shutterButton
+            switchCameraButton
         }
+    }
+
+    private var shutterButton: some View {
+        Button { model.triggerShutter() } label: {
+            Circle()
+                .stroke(.white, lineWidth: 3)
+                .frame(width: 64, height: 64)
+                .overlay {
+                    Circle()
+                        .fill(.white)
+                        .padding(5)
+                        .scaleEffect(model.isCapturing ? 0.76 : 1)
+                }
+        }
+        .disabled(model.isCapturing || model.timerCountdown != nil)
+        .accessibilityLabel(model.isCapturing ? "Capturing photo" : "Shutter")
+    }
+
+    private var switchCameraButton: some View {
+        Button { model.switchCamera() } label: {
+            Image(systemName: "camera.rotate")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .background(.black.opacity(0.48), in: Circle())
+        }
+        .accessibilityLabel(model.cameraPosition == .back ? "Switch to front camera" : "Switch to rear camera")
+    }
+
+    private func timerCountdown(_ countdown: Int) -> some View {
+        Text("\(countdown)")
+            .font(.system(size: 60, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.65), radius: 8)
+            .accessibilityLabel("Timer: \(countdown) seconds")
+            .onTapGesture { model.cancelTimer() }
     }
 
     private var referencePicker: some View {
@@ -275,14 +361,14 @@ struct CameraScreen: View {
                 Image(uiImage: thumbnail)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 54, height: 54)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.8), lineWidth: 1))
+                    .frame(width: 44, height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.8), lineWidth: 1))
             } else {
                 Image(systemName: "photo.on.rectangle.angled")
-                    .font(.title2)
-                    .frame(width: 54, height: 54)
-                    .background(.black.opacity(0.45), in: Circle())
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.black.opacity(0.48), in: Circle())
             }
         }
         .accessibilityLabel("Choose reference photo")
@@ -290,9 +376,11 @@ struct CameraScreen: View {
 
     private func cameraIcon(_ name: String) -> some View {
         Image(systemName: name)
-            .font(.body.weight(.semibold))
-            .frame(width: 36, height: 36)
-            .background(.black.opacity(0.42), in: Circle())
+            .font(.callout.weight(.semibold))
+            .frame(width: 32, height: 32)
+            .background(.black.opacity(0.48), in: Circle())
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
     }
 
     private var overlayOpacityGesture: some Gesture {

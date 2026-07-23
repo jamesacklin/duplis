@@ -16,10 +16,7 @@ final class CameraModel: ObservableObject {
     @Published var captureErrorMessage: String?
     @Published private(set) var cameraPosition: CameraPosition = .back
     @Published private(set) var zoomFactor: CGFloat = 1
-    @Published private(set) var zoomPresets: [ZoomPreset] = []
-    @Published private(set) var minimumExposureBias: Float = -2
-    @Published private(set) var maximumExposureBias: Float = 2
-    @Published private(set) var exposureBias: Float = 0
+    @Published private(set) var zoomHUDText: String?
     @Published var flashMode: CameraFlashMode = .off
     @Published var timer: CameraTimer = .off
     @Published var aspectRatio: CaptureAspectRatio = .fourThree
@@ -29,6 +26,8 @@ final class CameraModel: ObservableObject {
     let service = CameraService()
     private let photoLibraryService = PhotoLibraryService()
     private var pinchStartZoomFactor: CGFloat = 1
+    private var minimumZoomFactor: CGFloat = 1
+    private var maximumZoomFactor: CGFloat = 1
     private var timerTask: Task<Void, Never>?
     @Published private(set) var timerCountdown: Int?
 
@@ -173,22 +172,24 @@ final class CameraModel: ObservableObject {
         service.switchCamera()
     }
 
-    func selectZoomPreset(_ preset: ZoomPreset) {
-        service.setZoomFactor(preset.factor)
-    }
-
-    func setExposureBias(_ bias: Float) {
-        exposureBias = min(max(bias, minimumExposureBias), maximumExposureBias)
-        service.setExposureBias(exposureBias)
-    }
-
     func handlePinch(scale: CGFloat, state: UIGestureRecognizer.State) {
         if state == .began {
             pinchStartZoomFactor = zoomFactor
         }
         if state == .began || state == .changed {
-            service.setZoomFactor(pinchStartZoomFactor * scale)
+            let requestedZoom = min(
+                max(pinchStartZoomFactor * scale, minimumZoomFactor),
+                maximumZoomFactor
+            )
+            zoomHUDText = Self.formattedZoomFactor(requestedZoom)
+            service.setZoomFactor(requestedZoom)
+        } else if state == .ended || state == .cancelled || state == .failed {
+            zoomHUDText = nil
         }
+    }
+
+    func setVideoRotationAngle(_ angle: CGFloat) {
+        service.setVideoRotationAngle(angle)
     }
 
     func focus(at devicePoint: CGPoint, displayPoint: CGPoint) {
@@ -203,15 +204,20 @@ final class CameraModel: ObservableObject {
     private func apply(_ state: CameraControlState) {
         cameraPosition = state.position
         zoomFactor = state.zoomFactor
-        zoomPresets = state.zoomPresets
-        minimumExposureBias = state.minimumExposureBias
-        maximumExposureBias = state.maximumExposureBias
-        exposureBias = state.exposureBias
+        minimumZoomFactor = state.minimumZoomFactor
+        maximumZoomFactor = state.maximumZoomFactor
         hasFlash = state.hasFlash
         if !state.hasFlash { flashMode = .off }
     }
 
     nonisolated static func clampedOpacity(_ opacity: CGFloat) -> CGFloat {
         min(max(opacity, 0.1), 0.9)
+    }
+
+    nonisolated static func formattedZoomFactor(_ factor: CGFloat) -> String {
+        if abs(factor.rounded() - factor) < 0.05 {
+            return String(format: "%.0fx", factor)
+        }
+        return String(format: "%.1fx", factor)
     }
 }

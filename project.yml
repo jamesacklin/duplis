@@ -22,6 +22,9 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: Duplis uses your camera to frame and capture matched photos.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Duplis lets you choose a reference photo to match.
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Duplis saves the photos you capture to your library.
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
   DuplisTests:
@@ -46,4 +49,3 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.duplis.camera.uitests
         GENERATE_INFOPLIST_FILE: YES
-

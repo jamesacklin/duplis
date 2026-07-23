@@ -61,29 +61,10 @@ enum CaptureAspectRatio: String, CaseIterable, Identifiable {
     }
 }
 
-struct ZoomPreset: Identifiable, Equatable {
-    let factor: CGFloat
-
-    var id: String { String(format: "%.2f", factor) }
-    var label: String {
-        factor < 1 ? String(format: "%.1fx", factor) : String(format: "%.0fx", factor)
-    }
-}
-
 struct CameraControlState {
     let position: CameraPosition
     let zoomFactor: CGFloat
     let minimumZoomFactor: CGFloat
     let maximumZoomFactor: CGFloat
-    let minimumExposureBias: Float
-    let maximumExposureBias: Float
-    let exposureBias: Float
     let hasFlash: Bool
-
-    var zoomPresets: [ZoomPreset] {
-        let candidates: [CGFloat] = [0.5, 1, 2, 3, 5]
-        return candidates
-            .filter { $0 >= minimumZoomFactor && $0 <= maximumZoomFactor }
-            .map { ZoomPreset(factor: $0) }
-    }
 }

@@ -12,6 +12,7 @@ final class CameraService: NSObject {
     private var isConfigured = false
     private var inFlightCaptureProcessors: [Int64: PhotoCaptureProcessor] = [:]
     private var notificationObservers: [NSObjectProtocol] = []
+    private var videoRotationAngle: CGFloat = 90
 
     override init() {
         super.init()
@@ -132,7 +133,7 @@ final class CameraService: NSObject {
         sessionQueue.async { [weak self] in
             guard let self, let currentInput = self.activeInput else { return }
             let nextPosition: AVCaptureDevice.Position = currentInput.device.position == .back ? .front : .back
-            guard let nextDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: nextPosition) else {
+            guard let nextDevice = self.preferredCamera(for: nextPosition) else {
                 return
             }
 
@@ -142,6 +143,7 @@ final class CameraService: NSObject {
                 self.session.removeInput(currentInput)
                 if self.session.canAddInput(nextInput) {
                     self.session.addInput(nextInput)
+                    self.resetZoomToWideAngle(on: nextDevice)
                 } else {
                     self.session.addInput(currentInput)
                 }
@@ -158,7 +160,12 @@ final class CameraService: NSObject {
             guard let self, let device = self.activeInput?.device else { return }
             do {
                 try device.lockForConfiguration()
-                device.videoZoomFactor = min(max(requestedFactor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+                let zoomScale = self.userZoomScale(for: device)
+                let deviceZoomFactor = requestedFactor * zoomScale
+                device.videoZoomFactor = min(
+                    max(deviceZoomFactor, device.minAvailableVideoZoomFactor),
+                    device.maxAvailableVideoZoomFactor
+                )
                 device.unlockForConfiguration()
                 self.sendControlState()
             } catch {
@@ -187,20 +194,11 @@ final class CameraService: NSObject {
         }
     }
 
-    func setExposureBias(_ requestedBias: Float) {
+    func setVideoRotationAngle(_ angle: CGFloat) {
         sessionQueue.async { [weak self] in
-            guard let self, let device = self.activeInput?.device else { return }
-            do {
-                try device.lockForConfiguration()
-                device.setExposureTargetBias(
-                    min(max(requestedBias, device.minExposureTargetBias), device.maxExposureTargetBias),
-                    completionHandler: nil
-                )
-                device.unlockForConfiguration()
-                self.sendControlState()
-            } catch {
-                self.send(.unavailable(error.localizedDescription))
-            }
+            guard let self else { return }
+            self.videoRotationAngle = angle
+            self.applyVideoRotationToPhotoOutput()
         }
     }
 
@@ -210,7 +208,7 @@ final class CameraService: NSObject {
 
         session.sessionPreset = .photo
 
-        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+        guard let camera = preferredCamera(for: .back) else {
             send(.unavailable("This device does not have a rear camera available."))
             return
         }
@@ -222,6 +220,7 @@ final class CameraService: NSObject {
                 return
             }
             session.addInput(input)
+            resetZoomToWideAngle(on: camera)
 
             guard session.canAddOutput(photoOutput) else {
                 send(.unavailable("Photo capture is unavailable on this device."))
@@ -229,6 +228,7 @@ final class CameraService: NSObject {
             }
             session.addOutput(photoOutput)
             photoOutput.maxPhotoQualityPrioritization = .quality
+            applyVideoRotationToPhotoOutput()
             isConfigured = true
             sendControlState()
         } catch {
@@ -274,18 +274,65 @@ final class CameraService: NSObject {
     private func sendControlState() {
         guard let device = activeInput?.device else { return }
         let position: CameraPosition = device.position == .front ? .front : .back
+        let zoomScale = userZoomScale(for: device)
         let state = CameraControlState(
             position: position,
-            zoomFactor: device.videoZoomFactor,
-            minimumZoomFactor: device.minAvailableVideoZoomFactor,
-            maximumZoomFactor: device.maxAvailableVideoZoomFactor,
-            minimumExposureBias: device.minExposureTargetBias,
-            maximumExposureBias: device.maxExposureTargetBias,
-            exposureBias: device.exposureTargetBias,
+            zoomFactor: device.videoZoomFactor / zoomScale,
+            minimumZoomFactor: device.minAvailableVideoZoomFactor / zoomScale,
+            maximumZoomFactor: device.maxAvailableVideoZoomFactor / zoomScale,
             hasFlash: device.hasFlash && !photoOutput.supportedFlashModes.isEmpty
         )
         DispatchQueue.main.async { [weak self] in
             self?.onControlStateChanged?(state)
+        }
+    }
+
+    private func applyVideoRotationToPhotoOutput() {
+        guard let connection = photoOutput.connection(with: .video),
+              connection.isVideoRotationAngleSupported(videoRotationAngle) else {
+            return
+        }
+        connection.videoRotationAngle = videoRotationAngle
+    }
+
+    private func preferredCamera(for position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+        let deviceTypes: [AVCaptureDevice.DeviceType]
+        if position == .back {
+            deviceTypes = [
+                .builtInTripleCamera,
+                .builtInDualWideCamera,
+                .builtInDualCamera,
+                .builtInWideAngleCamera
+            ]
+        } else {
+            deviceTypes = [.builtInWideAngleCamera]
+        }
+
+        return deviceTypes.lazy.compactMap {
+            AVCaptureDevice.default($0, for: .video, position: position)
+        }.first
+    }
+
+    private func userZoomScale(for device: AVCaptureDevice) -> CGFloat {
+        guard device.position == .back,
+              device.constituentDevices.contains(where: { $0.deviceType == .builtInUltraWideCamera }),
+              let wideAngleFactor = device.virtualDeviceSwitchOverVideoZoomFactors.first else {
+            return 1
+        }
+        return max(CGFloat(truncating: wideAngleFactor), 1)
+    }
+
+    private func resetZoomToWideAngle(on device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+            let wideAngleFactor = userZoomScale(for: device)
+            device.videoZoomFactor = min(
+                max(wideAngleFactor, device.minAvailableVideoZoomFactor),
+                device.maxAvailableVideoZoomFactor
+            )
+            device.unlockForConfiguration()
+        } catch {
+            send(.unavailable(error.localizedDescription))
         }
     }
 

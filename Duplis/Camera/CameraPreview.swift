@@ -6,6 +6,7 @@ struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
     let onFocusRequested: (CGPoint, CGPoint) -> Void
     let onPinch: (CGFloat, UIGestureRecognizer.State) -> Void
+    let onRotationAngleChanged: (CGFloat) -> Void
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
@@ -13,6 +14,7 @@ struct CameraPreview: UIViewRepresentable {
         view.previewLayer.videoGravity = .resizeAspectFill
         view.onFocusRequested = onFocusRequested
         view.onPinch = onPinch
+        view.onRotationAngleChanged = onRotationAngleChanged
         return view
     }
 
@@ -22,6 +24,7 @@ struct CameraPreview: UIViewRepresentable {
         }
         uiView.onFocusRequested = onFocusRequested
         uiView.onPinch = onPinch
+        uiView.onRotationAngleChanged = onRotationAngleChanged
     }
 }
 
@@ -37,6 +40,8 @@ final class PreviewView: UIView {
 
     var onFocusRequested: ((CGPoint, CGPoint) -> Void)?
     var onPinch: ((CGFloat, UIGestureRecognizer.State) -> Void)?
+    var onRotationAngleChanged: ((CGFloat) -> Void)?
+    private var appliedRotationAngle: CGFloat?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -46,6 +51,16 @@ final class PreviewView: UIView {
     required init?(coder: NSCoder) {
         super.init(coder: coder)
         configureGestures()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateVideoRotation()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateVideoRotation()
     }
 
     private func configureGestures() {
@@ -63,5 +78,28 @@ final class PreviewView: UIView {
 
     @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
         onPinch?(recognizer.scale, recognizer.state)
+    }
+
+    private func updateVideoRotation() {
+        let angle: CGFloat
+        switch window?.windowScene?.interfaceOrientation {
+        case .landscapeLeft:
+            angle = 180
+        case .landscapeRight:
+            angle = 0
+        case .portraitUpsideDown:
+            angle = 270
+        default:
+            angle = 90
+        }
+
+        guard appliedRotationAngle != angle else { return }
+        appliedRotationAngle = angle
+
+        if let connection = previewLayer.connection,
+           connection.isVideoRotationAngleSupported(angle) {
+            connection.videoRotationAngle = angle
+        }
+        onRotationAngleChanged?(angle)
     }
 }
