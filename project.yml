@@ -7,7 +7,8 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: 17.0
     MARKETING_VERSION: 1.0.0
     CURRENT_PROJECT_VERSION: 1
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: FTFY9QQ2XQ
+    CODE_SIGN_STYLE: Automatic
 targets:
   Duplis:
     type: application
@@ -22,8 +23,11 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: Duplis uses your camera to frame and capture matched photos.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Duplis lets you choose a reference photo to match.
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Duplis saves the photos you capture to your library.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.photography
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -49,3 +53,19 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.duplis.camera.uitests
         GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Duplis:
+    build:
+      targets:
+        Duplis: all
+        DuplisTests: [test]
+        DuplisUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - DuplisTests
+        - DuplisUITests
+    archive:
+      config: Release

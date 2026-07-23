@@ -14,7 +14,7 @@ Generate the project after changing `project.yml`:
 xcodegen generate
 ```
 
-Then open `Duplis.xcodeproj`, choose a signing team and unique bundle ID, and run on a physical iPhone. The iOS Simulator is useful for UI and unit tests but does not provide a usable camera capture device.
+Then open `Duplis.xcodeproj` and run on a physical iPhone. The checked-in project uses automatic signing for Apple Developer team `FTFY9QQ2XQ` and bundle identifier `com.duplis.camera`. Change both in `project.yml` and regenerate if the app will ship from a different team or App Store Connect record. The iOS Simulator is useful for UI and unit tests but does not provide a usable camera capture device.
 
 ## User flow
 
@@ -31,6 +31,35 @@ Then open `Duplis.xcodeproj`, choose a signing team and unique bundle ID, and ru
 - Test limited Photos access, denied camera/add-only permission, background/foreground transitions, call/interruption recovery, rotation, and a media-services reset where practical.
 - Run `xcodebuild -project Duplis.xcodeproj -scheme Duplis -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test` before shipping.
 
-## Release handoff
+## TestFlight build
 
-The project contains camera and Photos usage descriptions plus a privacy manifest for its persisted grid preference. Before TestFlight, set your Apple Developer team and production bundle identifier, add the final app icon/screenshots, complete App Store privacy answers, validate the checklist on real hardware, archive, and upload through Xcode.
+The shared `Duplis` scheme archives the Release configuration and uses automatic signing. The app includes its camera and Photos usage descriptions, encryption declaration, privacy manifest, category, and final app icon.
+
+To make an archive in Xcode:
+
+1. Open `Duplis.xcodeproj`.
+2. Select the `Duplis` scheme and `Any iOS Device (arm64)`.
+3. Choose **Product → Archive**.
+4. In Organizer, choose **Distribute App → App Store Connect → Upload**.
+
+The same archive and App Store Connect-signed IPA can be produced from Terminal:
+
+```sh
+xcodebuild \
+  -project Duplis.xcodeproj \
+  -scheme Duplis \
+  -configuration Release \
+  -destination 'generic/platform=iOS' \
+  -archivePath build/Duplis.xcarchive \
+  -allowProvisioningUpdates \
+  archive
+
+xcodebuild \
+  -exportArchive \
+  -archivePath build/Duplis.xcarchive \
+  -exportOptionsPlist ExportOptions-TestFlight.plist \
+  -exportPath build/TestFlight \
+  -allowProvisioningUpdates
+```
+
+Before a second upload of version `1.0.0`, increment `CURRENT_PROJECT_VERSION` in `project.yml` and regenerate the project. App Store Connect still requires the app record, screenshots, privacy answers, age rating, and tester configuration; those are account metadata rather than Xcode build inputs.
