@@ -79,6 +79,66 @@ final class CameraTypesTests: XCTestCase {
         XCTAssertEqual(frame.midY, 260, accuracy: 0.001)
     }
 
+    func testFrameAlignmentEvaluatesAlignedFrame() {
+        let guidance = FrameAlignmentGuidance.evaluate(
+            translation: CGPoint(x: 4, y: -3),
+            imageSize: CGSize(width: 400, height: 400),
+            scale: 1.02,
+            rotationDegrees: 1,
+            confidence: 0.9
+        )
+
+        XCTAssertEqual(guidance.phase, .aligned)
+        XCTAssertEqual(guidance.instruction, "Frame aligned")
+    }
+
+    func testFrameAlignmentPrioritizesRotationAndScaleGuidance() {
+        let rotation = FrameAlignmentGuidance.evaluate(
+            translation: .zero,
+            imageSize: CGSize(width: 400, height: 400),
+            scale: 1.2,
+            rotationDegrees: 5,
+            confidence: 0.9
+        )
+        let scale = FrameAlignmentGuidance.evaluate(
+            translation: .zero,
+            imageSize: CGSize(width: 400, height: 400),
+            scale: 1.2,
+            rotationDegrees: 0,
+            confidence: 0.9
+        )
+
+        XCTAssertEqual(rotation.instruction, "Rotate counterclockwise")
+        XCTAssertEqual(scale.instruction, "Move closer")
+    }
+
+    func testFrameAlignmentConvertsRegistrationTranslationToAimDirection() {
+        let guidance = FrameAlignmentGuidance.evaluate(
+            translation: CGPoint(x: -80, y: -60),
+            imageSize: CGSize(width: 400, height: 400),
+            scale: 1,
+            rotationDegrees: 0,
+            confidence: 0.9
+        )
+
+        XCTAssertEqual(guidance.phase, .guiding)
+        XCTAssertEqual(guidance.instruction, "Aim right and up")
+        XCTAssertEqual(guidance.visualOffset.x, 0.2, accuracy: 0.001)
+        XCTAssertEqual(guidance.visualOffset.y, -0.15, accuracy: 0.001)
+    }
+
+    func testFrameAlignmentRejectsLowConfidenceResult() {
+        let guidance = FrameAlignmentGuidance.evaluate(
+            translation: .zero,
+            imageSize: CGSize(width: 400, height: 400),
+            scale: 1,
+            rotationDegrees: 0,
+            confidence: 0.1
+        )
+
+        XCTAssertEqual(guidance, .searching)
+    }
+
     func testPortraitViewfinderUsesFullWidthAndSelectedAspectRatio() {
         let frame = ViewfinderLayout.frame(
             in: CGSize(width: 390, height: 844),
