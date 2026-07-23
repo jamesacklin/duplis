@@ -1,37 +1,102 @@
+import PhotosUI
 import SwiftUI
 
 struct CameraScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = CameraModel()
+    @State private var selectedReference: PhotosPickerItem?
 
     var body: some View {
         ZStack {
             CameraPreview(session: model.service.session)
                 .ignoresSafeArea()
 
+            if let image = model.referenceImage, model.isReferenceVisible {
+                ReferenceOverlayView(
+                    image: image,
+                    opacity: model.referenceOpacity,
+                    onOpacityChanged: { model.setReferenceOpacity($0) },
+                    onOpacityAdjustmentEnded: { model.finishOpacityAdjustment() }
+                )
+                .ignoresSafeArea()
+            }
+
             if model.authorization != .authorized {
                 permissionView
             } else if case let .unavailable(message) = model.sessionState {
                 unavailableView(message)
             } else {
-                VStack {
-                    Spacer()
-                    Text("Preparing camera…")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .opacity(model.sessionState == .running ? 0 : 1)
-                        .padding(.bottom, 44)
-                }
+                cameraChrome
             }
         }
         .background(.black)
         .task { model.start() }
+        .onChange(of: selectedReference) { _, newValue in
+            Task { await model.loadReference(from: newValue) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 model.start()
             } else {
                 model.stop()
             }
+        }
+    }
+
+    private var cameraChrome: some View {
+        VStack(spacing: 16) {
+            HStack {
+                Spacer()
+                if model.referenceImage != nil {
+                    Button(model.isReferenceVisible ? "Hide reference" : "Show reference") {
+                        model.isReferenceVisible.toggle()
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.45), in: Capsule())
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
+
+            Spacer()
+
+            if let text = model.opacityHUDText {
+                OpacityHUD(text: text)
+            }
+
+            HStack(spacing: 22) {
+                PhotosPicker(selection: $selectedReference, matching: .images) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                        .font(.title2)
+                        .frame(width: 54, height: 54)
+                        .background(.black.opacity(0.45), in: Circle())
+                }
+                .accessibilityLabel("Choose reference photo")
+
+                Circle()
+                    .stroke(.white, lineWidth: 4)
+                    .frame(width: 76, height: 76)
+                    .overlay(Circle().fill(.white).padding(6))
+                    .accessibilityLabel("Shutter")
+
+                Button {
+                    model.clearReference()
+                    selectedReference = nil
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 54, height: 54)
+                        .background(.black.opacity(0.45), in: Circle())
+                }
+                .opacity(model.referenceImage == nil ? 0 : 1)
+                .disabled(model.referenceImage == nil)
+                .accessibilityLabel("Clear reference photo")
+            }
+            .foregroundStyle(.white)
+            .padding(.bottom, 32)
         }
     }
 
@@ -61,4 +126,3 @@ struct CameraScreen: View {
 #Preview {
     CameraScreen()
 }
-

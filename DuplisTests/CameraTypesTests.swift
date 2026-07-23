@@ -6,4 +6,10 @@ final class CameraTypesTests: XCTestCase {
         XCTAssertNotEqual(CameraAuthorization.authorized, .denied)
         XCTAssertNotEqual(CameraAuthorization.notDetermined, .restricted)
     }
+
+    func testReferenceOpacityIsClampedToSupportedRange() {
+        XCTAssertEqual(CameraModel.clampedOpacity(-1), 0.1)
+        XCTAssertEqual(CameraModel.clampedOpacity(1), 0.9)
+        XCTAssertEqual(CameraModel.clampedOpacity(0.5), 0.5)
+    }
 }
