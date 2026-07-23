@@ -576,10 +576,10 @@ private struct FirstRunTutorialOverlay: View {
         ZStack {
             ForEach(Array(spotlightFrames.enumerated()), id: \.offset) { _, frame in
                 RoundedRectangle(cornerRadius: spotlightCornerRadius, style: .continuous)
-                    .stroke(.yellow, lineWidth: 2)
+                    .stroke(.blue, lineWidth: 2)
                     .frame(width: frame.width, height: frame.height)
                     .position(x: frame.midX, y: frame.midY)
-                    .shadow(color: .yellow.opacity(0.55), radius: 8)
+                    .shadow(color: .blue.opacity(0.55), radius: 8)
             }
         }
     }
@@ -588,7 +588,7 @@ private struct FirstRunTutorialOverlay: View {
         VStack(spacing: 14) {
             Image(systemName: stepIcon)
                 .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(.yellow)
+                .foregroundStyle(.blue)
                 .frame(height: 34)
 
             Text(stepTitle)
@@ -615,7 +615,7 @@ private struct FirstRunTutorialOverlay: View {
                 HStack(spacing: 5) {
                     ForEach(FirstRunTutorialStep.allCases, id: \.rawValue) { item in
                         Capsule()
-                            .fill(item == step ? Color.yellow : Color.white.opacity(0.28))
+                            .fill(item == step ? Color.blue : Color.white.opacity(0.28))
                             .frame(width: item == step ? 16 : 6, height: 6)
                     }
                 }
@@ -625,10 +625,10 @@ private struct FirstRunTutorialOverlay: View {
 
                 Button(step.next == nil ? "Done" : "Next", action: onNext)
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(.yellow, in: Capsule())
+                    .background(.blue, in: Capsule())
                     .accessibilityIdentifier(step.next == nil ? "tutorialDone" : "tutorialNext")
             }
         }
@@ -649,7 +649,7 @@ private struct FirstRunTutorialOverlay: View {
                     .font(.caption.weight(.semibold))
                 Image(systemName: "chevron.down")
             }
-            .foregroundStyle(.yellow)
+            .foregroundStyle(.blue)
             .offset(y: phase ? 3 : -3)
         } animation: { _ in
             .easeInOut(duration: 0.7)
