@@ -22,11 +22,20 @@
 		9E586702D2DF877A3D25A6B1 /* CameraScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50558FD008C5F4F4C4ABC910 /* CameraScreen.swift */; };
 		BBE19736D48E6AF6C9B5E54B /* DuplisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 005812F9939247AE369E2216 /* DuplisApp.swift */; };
 		BC99AFF581B2A8D14B01E452 /* CameraService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA252A9E3155137547F60576 /* CameraService.swift */; };
+		DF3BC8AE937F22E539FD04EC /* DuplisUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155737ACEF4E4D6E15167757 /* DuplisUITests.swift */; };
 		EF1EC529B4BD6C1FC051B590 /* ReferenceOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10E90D7ECA4B0546F9FE6F92 /* ReferenceOverlayView.swift */; };
+		F220A2FF3A8533961A36CBF1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8B9D28D7E4853735D2DB2A97 /* PrivacyInfo.xcprivacy */; };
 		FEBD6C6CEC73FFFDBCB0D2BD /* GridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B095DCB3DF4D810227589BA7 /* GridView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		34A5CF9E2E3E9D1C1CA3119C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2E59178DACC00A7B71C2DD0B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FD554435884AA68AB096B484;
+			remoteInfo = Duplis;
+		};
 		ED4FEAD87DBEDDC8D308C4C0 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 2E59178DACC00A7B71C2DD0B /* Project object */;
@@ -40,6 +49,7 @@
 		005812F9939247AE369E2216 /* DuplisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplisApp.swift; sourceTree = "<group>"; };
 		0E34B988154DB053C60D77E3 /* Duplis.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Duplis.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		10E90D7ECA4B0546F9FE6F92 /* ReferenceOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceOverlayView.swift; sourceTree = "<group>"; };
+		155737ACEF4E4D6E15167757 /* DuplisUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplisUITests.swift; sourceTree = "<group>"; };
 		15E9496C1C549123B1110C7C /* FocusIndicatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusIndicatorView.swift; sourceTree = "<group>"; };
 		16C4EB66653E555D9A3AC327 /* AspectCrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AspectCrop.swift; sourceTree = "<group>"; };
 		1D7B09633BF62E1E9BE72B35 /* DuplisTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DuplisTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -48,6 +58,7 @@
 		3C8D247E8C679992B5EF4843 /* PhotoLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryService.swift; sourceTree = "<group>"; };
 		50558FD008C5F4F4C4ABC910 /* CameraScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraScreen.swift; sourceTree = "<group>"; };
 		67BB7D2ED8C75282D6470B79 /* CameraTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraTypes.swift; sourceTree = "<group>"; };
+		8B9D28D7E4853735D2DB2A97 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		91C5F5EF1ACCF77CA044A051 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		B095DCB3DF4D810227589BA7 /* GridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridView.swift; sourceTree = "<group>"; };
 		C59D90B0E274D513C6F8D6D8 /* ImageOrientation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageOrientation.swift; sourceTree = "<group>"; };
@@ -56,6 +67,7 @@
 		DA252A9E3155137547F60576 /* CameraService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraService.swift; sourceTree = "<group>"; };
 		DB098F9118AE2B9766F7A61A /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
 		FBA25955CE7F12F2C521AC30 /* CameraTypesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraTypesTests.swift; sourceTree = "<group>"; };
+		FC5DC75D86E01CEB5344AD2F /* DuplisUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DuplisUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -73,6 +85,7 @@
 			children = (
 				4D2A093185FE437C1A405D91 /* Duplis */,
 				D9349355C75B72A71AF4AB95 /* DuplisTests */,
+				D89145B6EC3887FD89E670A3 /* DuplisUITests */,
 				F408DEB0EA4DBA279E2BD927 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -88,6 +101,7 @@
 		4D2A093185FE437C1A405D91 /* Duplis */ = {
 			isa = PBXGroup;
 			children = (
+				8B9D28D7E4853735D2DB2A97 /* PrivacyInfo.xcprivacy */,
 				1903A7DDCCAC56FACE910A40 /* App */,
 				B0A54284492F7442F8295ACC /* Camera */,
 				4C7CE85E16F4AD4A1796817C /* Features */,
@@ -131,6 +145,14 @@
 			path = Camera;
 			sourceTree = "<group>";
 		};
+		D89145B6EC3887FD89E670A3 /* DuplisUITests */ = {
+			isa = PBXGroup;
+			children = (
+				155737ACEF4E4D6E15167757 /* DuplisUITests.swift */,
+			);
+			path = DuplisUITests;
+			sourceTree = "<group>";
+		};
 		D9349355C75B72A71AF4AB95 /* DuplisTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -160,6 +182,7 @@
 			children = (
 				0E34B988154DB053C60D77E3 /* Duplis.app */,
 				1D7B09633BF62E1E9BE72B35 /* DuplisTests.xctest */,
+				FC5DC75D86E01CEB5344AD2F /* DuplisUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -167,6 +190,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		9B3562B2AE93CC538F6D688E /* DuplisUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2D12CFB670DCACE42C2E652B /* Build configuration list for PBXNativeTarget "DuplisUITests" */;
+			buildPhases = (
+				E2AE9896E93C210AE7CC82EE /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9FDE75F63228BCA8D261AF9D /* PBXTargetDependency */,
+			);
+			name = DuplisUITests;
+			packageProductDependencies = (
+			);
+			productName = DuplisUITests;
+			productReference = FC5DC75D86E01CEB5344AD2F /* DuplisUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		ABD6F7DF9BD03D794A2EDEC6 /* DuplisTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = BBF366B8C093619DABC7E49A /* Build configuration list for PBXNativeTarget "DuplisTests" */;
@@ -212,6 +253,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					9B3562B2AE93CC538F6D688E = {
+						DevelopmentTeam = "";
+						TestTargetID = FD554435884AA68AB096B484;
+					};
 					ABD6F7DF9BD03D794A2EDEC6 = {
 						DevelopmentTeam = "";
 					};
@@ -236,6 +281,7 @@
 			targets = (
 				FD554435884AA68AB096B484 /* Duplis */,
 				ABD6F7DF9BD03D794A2EDEC6 /* DuplisTests */,
+				9B3562B2AE93CC538F6D688E /* DuplisUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -246,6 +292,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0D0C85D1A38E9ACDC31D80DF /* Assets.xcassets in Resources */,
+				F220A2FF3A8533961A36CBF1 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -282,9 +329,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E2AE9896E93C210AE7CC82EE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DF3BC8AE937F22E539FD04EC /* DuplisUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		9FDE75F63228BCA8D261AF9D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FD554435884AA68AB096B484 /* Duplis */;
+			targetProxy = 34A5CF9E2E3E9D1C1CA3119C /* PBXContainerItemProxy */;
+		};
 		BAD17390347EC3680BDD8A6F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = FD554435884AA68AB096B484 /* Duplis */;
@@ -327,6 +387,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -340,6 +401,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -384,6 +446,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -403,6 +466,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -411,6 +475,23 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		5F52BC05A6EE9F7F5F62E247 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.duplis.camera.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Duplis;
 			};
 			name = Debug;
 		};
@@ -490,6 +571,23 @@
 			};
 			name = Release;
 		};
+		F97FFA785AF9C4ADBB304FC8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.duplis.camera.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Duplis;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -498,6 +596,15 @@
 			buildConfigurations = (
 				3E57C359301BB518CDF583AD /* Debug */,
 				183607D527F47D797344DDDA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		2D12CFB670DCACE42C2E652B /* Build configuration list for PBXNativeTarget "DuplisUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F52BC05A6EE9F7F5F62E247 /* Debug */,
+				F97FFA785AF9C4ADBB304FC8 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
