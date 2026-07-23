@@ -95,6 +95,21 @@ final class CameraModel: ObservableObject {
 
     func finishOpacityAdjustment() {
         opacityHUDText = nil
+        UISelectionFeedbackGenerator().selectionChanged()
+        if UIAccessibility.isVoiceOverRunning {
+            UIAccessibility.post(
+                notification: .announcement,
+                argument: "Reference opacity \(Int((referenceOpacity * 100).rounded())) percent"
+            )
+        }
+    }
+
+    func adjustReferenceOpacity(by amount: CGFloat) {
+        setReferenceOpacity(referenceOpacity + amount, showsHUD: false)
+        UIAccessibility.post(
+            notification: .announcement,
+            argument: "Reference opacity \(Int((referenceOpacity * 100).rounded())) percent"
+        )
     }
 
     func triggerShutter() {
@@ -129,6 +144,7 @@ final class CameraModel: ObservableObject {
         guard !isCapturing else { return }
         isCapturing = true
         captureErrorMessage = nil
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
         service.capturePhoto(flashMode: hasFlash ? flashMode : .off) { [weak self] result in
             guard let self else { return }

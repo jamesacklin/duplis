@@ -79,6 +79,10 @@ struct CameraScreen: View {
                     .onTapGesture { model.cancelTimer() }
             }
 
+            if model.referenceImage != nil {
+                referenceOpacityControl
+            }
+
             Spacer()
 
             VStack(spacing: 12) {
@@ -191,6 +195,28 @@ struct CameraScreen: View {
         .padding(.vertical, 8)
         .background(.black.opacity(0.55), in: Capsule())
         .accessibilityLabel("Exposure compensation")
+    }
+
+    private var referenceOpacityControl: some View {
+        Text("Reference \(Int((model.referenceOpacity * 100).rounded()))%")
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(.black.opacity(0.55), in: Capsule())
+            .accessibilityElement()
+            .accessibilityLabel("Reference opacity")
+            .accessibilityValue("\(Int((model.referenceOpacity * 100).rounded())) percent")
+            .accessibilityHint("Swipe up or down to adjust in ten percent steps.")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment:
+                    model.adjustReferenceOpacity(by: 0.1)
+                case .decrement:
+                    model.adjustReferenceOpacity(by: -0.1)
+                @unknown default:
+                    break
+                }
+            }
     }
 
     private var zoomControls: some View {

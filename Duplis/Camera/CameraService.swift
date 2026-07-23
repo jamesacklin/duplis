@@ -11,6 +11,39 @@ final class CameraService: NSObject {
     private let sessionQueue = DispatchQueue(label: "com.duplis.camera.session")
     private var isConfigured = false
     private var inFlightCaptureProcessors: [Int64: PhotoCaptureProcessor] = [:]
+    private var notificationObservers: [NSObjectProtocol] = []
+
+    override init() {
+        super.init()
+        let notificationCenter = NotificationCenter.default
+        notificationObservers = [
+            notificationCenter.addObserver(
+                forName: AVCaptureSession.wasInterruptedNotification,
+                object: session,
+                queue: nil
+            ) { [weak self] _ in
+                self?.sessionQueue.async { self?.send(.idle) }
+            },
+            notificationCenter.addObserver(
+                forName: AVCaptureSession.interruptionEndedNotification,
+                object: session,
+                queue: nil
+            ) { [weak self] _ in
+                self?.resumeAfterInterruption()
+            },
+            notificationCenter.addObserver(
+                forName: AVCaptureSession.runtimeErrorNotification,
+                object: session,
+                queue: nil
+            ) { [weak self] notification in
+                self?.handleRuntimeError(notification)
+            }
+        ]
+    }
+
+    deinit {
+        notificationObservers.forEach(NotificationCenter.default.removeObserver)
+    }
 
     var authorization: CameraAuthorization {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -206,6 +239,31 @@ final class CameraService: NSObject {
     private func send(_ state: CameraSessionState) {
         DispatchQueue.main.async { [weak self] in
             self?.onSessionStateChanged?(state)
+        }
+    }
+
+    private func resumeAfterInterruption() {
+        sessionQueue.async { [weak self] in
+            guard let self, self.isConfigured else { return }
+            if !self.session.isRunning {
+                self.session.startRunning()
+            }
+            self.send(.running)
+        }
+    }
+
+    private func handleRuntimeError(_ notification: Notification) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            let error = notification.userInfo?[AVCaptureSessionErrorKey] as? AVError
+            if error?.code == .mediaServicesWereReset, self.isConfigured {
+                if !self.session.isRunning {
+                    self.session.startRunning()
+                }
+                self.send(.running)
+            } else {
+                self.send(.unavailable(error?.localizedDescription ?? "The camera stopped unexpectedly."))
+            }
         }
     }
 
