@@ -854,7 +854,7 @@ private struct FrameAlignmentGuideOverlay: View {
             systemImage: guidance.phase == .aligned ? "checkmark.circle.fill" : "viewfinder"
         )
         .font(.caption.weight(.semibold))
-        .foregroundStyle(guidance.phase == .aligned ? Color.green : Color.white)
+        .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(.black.opacity(0.7), in: Capsule())
