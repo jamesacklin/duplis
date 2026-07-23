@@ -10,41 +10,47 @@ struct CameraScreen: View {
     @State private var overlayGestureStartOpacity: CGFloat?
 
     var body: some View {
-        ZStack {
-            CameraPreview(
-                session: model.service.session,
-                onFocusRequested: { devicePoint, displayPoint in
-                    model.focus(at: devicePoint, displayPoint: displayPoint)
-                },
-                onPinch: { scale, state in
-                    model.handlePinch(scale: scale, state: state)
+        GeometryReader { proxy in
+            ZStack {
+                CameraPreview(
+                    session: model.service.session,
+                    onFocusRequested: { devicePoint, displayPoint in
+                        model.focus(at: devicePoint, displayPoint: displayPoint)
+                    },
+                    onPinch: { scale, state in
+                        model.handlePinch(scale: scale, state: state)
+                    }
+                )
+                .frame(width: proxy.size.width, height: proxy.size.height)
+
+                if let image = model.referenceImage, model.isReferenceVisible {
+                    ReferenceOverlayView(image: image, opacity: model.referenceOpacity)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
                 }
-            )
-            .ignoresSafeArea()
 
-            if let image = model.referenceImage, model.isReferenceVisible {
-                ReferenceOverlayView(image: image, opacity: model.referenceOpacity)
-                    .ignoresSafeArea()
-            }
+                if settings.showsGrid {
+                    GridView()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                }
 
-            if settings.showsGrid {
-                GridView().ignoresSafeArea()
-            }
+                if let focusPoint = model.focusIndicatorPoint {
+                    FocusIndicatorView(point: focusPoint)
+                }
 
-            if let focusPoint = model.focusIndicatorPoint {
-                FocusIndicatorView(point: focusPoint)
+                if model.authorization != .authorized {
+                    permissionView
+                } else if case let .unavailable(message) = model.sessionState {
+                    unavailableView(message)
+                } else {
+                    cameraChrome
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                }
             }
-
-            if model.authorization != .authorized {
-                permissionView
-            } else if case let .unavailable(message) = model.sessionState {
-                unavailableView(message)
-            } else {
-                cameraChrome
-            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .background(.black)
+            .simultaneousGesture(overlayOpacityGesture)
         }
-        .background(.black)
-        .simultaneousGesture(overlayOpacityGesture)
+        .ignoresSafeArea()
         .alert("Couldn’t Save Photo", isPresented: Binding(
             get: { model.captureErrorMessage != nil },
             set: { if !$0 { model.captureErrorMessage = nil } }
@@ -99,8 +105,9 @@ struct CameraScreen: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(.top, 8)
-        .padding(.bottom, 28)
+        .padding(.horizontal, 16)
+        .safeAreaPadding(.top, 8)
+        .safeAreaPadding(.bottom, 12)
     }
 
     private var topControls: some View {
@@ -174,7 +181,6 @@ struct CameraScreen: View {
                 .accessibilityLabel("Reference photo controls")
             }
         }
-        .padding(.horizontal, 16)
     }
 
     private var exposureControl: some View {
