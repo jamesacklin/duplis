@@ -1,5 +1,7 @@
 @preconcurrency import AVFoundation
+import CoreImage
 import Foundation
+@preconcurrency import Vision
 
 final class CameraService: NSObject {
     let session = AVCaptureSession()
@@ -7,12 +9,23 @@ final class CameraService: NSObject {
 
     var onSessionStateChanged: ((CameraSessionState) -> Void)?
     var onControlStateChanged: ((CameraControlState) -> Void)?
+    var onAlignmentGuidanceChanged: ((FrameAlignmentGuidance) -> Void)?
 
     private let sessionQueue = DispatchQueue(label: "com.duplis.camera.session")
+    private let alignmentQueue = DispatchQueue(
+        label: "com.duplis.camera.alignment",
+        qos: .userInitiated
+    )
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private let alignmentAnalyzer = FrameAlignmentAnalyzer()
     private var isConfigured = false
+    private var isVideoOutputConfigured = false
     private var inFlightCaptureProcessors: [Int64: PhotoCaptureProcessor] = [:]
     private var notificationObservers: [NSObjectProtocol] = []
     private var videoRotationAngle: CGFloat = 90
+    private var isAlignmentEnabled = false
+    private var alignmentReferenceImage: CGImage?
+    private var alignmentCaptureAspectRatio: CGFloat = 4 / 3
 
     override init() {
         super.init()
@@ -144,6 +157,7 @@ final class CameraService: NSObject {
                 if self.session.canAddInput(nextInput) {
                     self.session.addInput(nextInput)
                     self.resetZoomToWideAngle(on: nextDevice)
+                    self.applyVideoRotationToOutputs()
                 } else {
                     self.session.addInput(currentInput)
                 }
@@ -198,7 +212,22 @@ final class CameraService: NSObject {
         sessionQueue.async { [weak self] in
             guard let self else { return }
             self.videoRotationAngle = angle
-            self.applyVideoRotationToPhotoOutput()
+            self.applyVideoRotationToOutputs()
+            self.refreshAlignmentConfiguration()
+        }
+    }
+
+    func setAlignmentConfiguration(
+        isEnabled: Bool,
+        referenceImage: CGImage?,
+        captureAspectRatio: CGFloat
+    ) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            self.isAlignmentEnabled = isEnabled
+            self.alignmentReferenceImage = referenceImage
+            self.alignmentCaptureAspectRatio = captureAspectRatio
+            self.refreshAlignmentConfiguration()
         }
     }
 
@@ -228,9 +257,21 @@ final class CameraService: NSObject {
             }
             session.addOutput(photoOutput)
             photoOutput.maxPhotoQualityPrioritization = .quality
-            applyVideoRotationToPhotoOutput()
+
+            videoOutput.alwaysDiscardsLateVideoFrames = true
+            videoOutput.videoSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)
+            ]
+            videoOutput.setSampleBufferDelegate(self, queue: alignmentQueue)
+            if session.canAddOutput(videoOutput) {
+                session.addOutput(videoOutput)
+                isVideoOutputConfigured = true
+            }
+
+            applyVideoRotationToOutputs()
             isConfigured = true
             sendControlState()
+            refreshAlignmentConfiguration()
         } catch {
             send(.unavailable(error.localizedDescription))
         }
@@ -287,12 +328,52 @@ final class CameraService: NSObject {
         }
     }
 
-    private func applyVideoRotationToPhotoOutput() {
-        guard let connection = photoOutput.connection(with: .video),
-              connection.isVideoRotationAngleSupported(videoRotationAngle) else {
-            return
+    private func applyVideoRotationToOutputs() {
+        let outputs: [AVCaptureOutput] = [photoOutput, videoOutput]
+        for output in outputs {
+            guard let connection = output.connection(with: .video),
+                  connection.isVideoRotationAngleSupported(videoRotationAngle) else {
+                continue
+            }
+            connection.videoRotationAngle = videoRotationAngle
         }
-        connection.videoRotationAngle = videoRotationAngle
+    }
+
+    private func refreshAlignmentConfiguration() {
+        let guidance: FrameAlignmentGuidance
+        if !isAlignmentEnabled {
+            guidance = .inactive
+        } else if alignmentReferenceImage == nil {
+            guidance = .needsReference
+        } else if !isVideoOutputConfigured {
+            guidance = .unavailable
+        } else {
+            guidance = .analyzing
+        }
+
+        let isEnabled = isAlignmentEnabled && isVideoOutputConfigured
+        let referenceImage = alignmentReferenceImage
+        let stageAspectRatio = currentStageAspectRatio
+        alignmentQueue.async { [weak self] in
+            guard let self else { return }
+            self.alignmentAnalyzer.configure(
+                isEnabled: isEnabled,
+                referenceImage: referenceImage,
+                stageAspectRatio: stageAspectRatio
+            )
+            self.sendAlignmentGuidance(guidance)
+        }
+    }
+
+    private var currentStageAspectRatio: CGFloat {
+        let isPortrait = videoRotationAngle == 90 || videoRotationAngle == 270
+        return isPortrait ? 1 / alignmentCaptureAspectRatio : alignmentCaptureAspectRatio
+    }
+
+    private func sendAlignmentGuidance(_ guidance: FrameAlignmentGuidance) {
+        DispatchQueue.main.async { [weak self] in
+            self?.onAlignmentGuidanceChanged?(guidance)
+        }
     }
 
     private func preferredCamera(for position: AVCaptureDevice.Position) -> AVCaptureDevice? {
@@ -343,5 +424,238 @@ final class CameraService: NSObject {
         DispatchQueue.main.async {
             completion(result)
         }
+    }
+}
+
+extension CameraService: AVCaptureVideoDataOutputSampleBufferDelegate {
+    func captureOutput(
+        _ output: AVCaptureOutput,
+        didOutput sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        guard output === videoOutput,
+              let guidance = alignmentAnalyzer.analyze(sampleBuffer: sampleBuffer) else {
+            return
+        }
+        sendAlignmentGuidance(guidance)
+    }
+}
+
+private final class FrameAlignmentAnalyzer {
+    private let context = CIContext(options: [.cacheIntermediates: false])
+    private var isEnabled = false
+    private var preparedReference: CGImage?
+    private var stageAspectRatio: CGFloat = 3 / 4
+    private var lastAnalysisTime = CMTime.invalid
+    private var smoothedTranslation: CGPoint?
+    private var smoothedScale: CGFloat?
+    private var smoothedRotation: CGFloat?
+
+    func configure(
+        isEnabled: Bool,
+        referenceImage: CGImage?,
+        stageAspectRatio: CGFloat
+    ) {
+        self.isEnabled = isEnabled
+        self.stageAspectRatio = stageAspectRatio
+        lastAnalysisTime = .invalid
+        smoothedTranslation = nil
+        smoothedScale = nil
+        smoothedRotation = nil
+
+        guard isEnabled, let referenceImage else {
+            preparedReference = nil
+            return
+        }
+        preparedReference = prepare(CIImage(cgImage: referenceImage))
+    }
+
+    func analyze(sampleBuffer: CMSampleBuffer) -> FrameAlignmentGuidance? {
+        guard isEnabled, let preparedReference else { return nil }
+
+        let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        if lastAnalysisTime.isValid,
+           CMTimeGetSeconds(timestamp - lastAnalysisTime) < 0.32 {
+            return nil
+        }
+        lastAnalysisTime = timestamp
+
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
+              let currentImage = prepare(CIImage(cvPixelBuffer: pixelBuffer)) else {
+            return .searching
+        }
+
+        do {
+            if let result = try homographicAlignment(
+                currentImage: currentImage,
+                referenceImage: preparedReference
+            ) {
+                return smoothedGuidance(
+                    translation: result.translation,
+                    imageSize: CGSize(width: currentImage.width, height: currentImage.height),
+                    scale: result.scale,
+                    rotationDegrees: result.rotationDegrees,
+                    confidence: result.confidence
+                )
+            }
+
+            if let result = try translationalAlignment(
+                currentImage: currentImage,
+                referenceImage: preparedReference
+            ) {
+                return smoothedGuidance(
+                    translation: result.translation,
+                    imageSize: CGSize(width: currentImage.width, height: currentImage.height),
+                    scale: 1,
+                    rotationDegrees: 0,
+                    confidence: result.confidence
+                )
+            }
+        } catch {
+            return .searching
+        }
+
+        return .searching
+    }
+
+    private func prepare(_ image: CIImage) -> CGImage? {
+        let targetLongEdge: CGFloat = 384
+        let targetSize: CGSize
+        if stageAspectRatio >= 1 {
+            targetSize = CGSize(
+                width: targetLongEdge,
+                height: max((targetLongEdge / stageAspectRatio).rounded(), 1)
+            )
+        } else {
+            targetSize = CGSize(
+                width: max((targetLongEdge * stageAspectRatio).rounded(), 1),
+                height: targetLongEdge
+            )
+        }
+        let resolvedAspectRatio = targetSize.width / targetSize.height
+
+        let sourceExtent = image.extent
+        let sourceAspectRatio = sourceExtent.width / sourceExtent.height
+        let cropRect: CGRect
+        if sourceAspectRatio > resolvedAspectRatio {
+            let width = sourceExtent.height * resolvedAspectRatio
+            cropRect = CGRect(
+                x: sourceExtent.midX - width / 2,
+                y: sourceExtent.minY,
+                width: width,
+                height: sourceExtent.height
+            )
+        } else {
+            let height = sourceExtent.width / resolvedAspectRatio
+            cropRect = CGRect(
+                x: sourceExtent.minX,
+                y: sourceExtent.midY - height / 2,
+                width: sourceExtent.width,
+                height: height
+            )
+        }
+
+        let cropped = image
+            .cropped(to: cropRect)
+            .transformed(
+                by: CGAffineTransform(
+                    translationX: -cropRect.minX,
+                    y: -cropRect.minY
+                )
+            )
+        let scale = targetSize.width / cropRect.width
+        let scaled = cropped.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        return context.createCGImage(
+            scaled,
+            from: CGRect(origin: .zero, size: targetSize)
+        )
+    }
+
+    private func homographicAlignment(
+        currentImage: CGImage,
+        referenceImage: CGImage
+    ) throws -> (
+        translation: CGPoint,
+        scale: CGFloat,
+        rotationDegrees: CGFloat,
+        confidence: Float
+    )? {
+        let request = VNHomographicImageRegistrationRequest(
+            targetedCGImage: currentImage,
+            options: [:]
+        )
+        let handler = VNImageRequestHandler(cgImage: referenceImage, options: [:])
+        try handler.perform([request])
+        guard let observation = request.results?.first else { return nil }
+
+        let transform = observation.warpTransform
+        let firstColumn = transform.columns.0
+        let secondColumn = transform.columns.1
+        let translationColumn = transform.columns.2
+        let scaleX = hypot(CGFloat(firstColumn.x), CGFloat(firstColumn.y))
+        let scaleY = hypot(CGFloat(secondColumn.x), CGFloat(secondColumn.y))
+        let rotation = atan2(CGFloat(firstColumn.y), CGFloat(firstColumn.x)) * 180 / .pi
+
+        return (
+            CGPoint(
+                x: CGFloat(translationColumn.x),
+                y: CGFloat(translationColumn.y)
+            ),
+            (scaleX + scaleY) / 2,
+            rotation,
+            observation.confidence
+        )
+    }
+
+    private func translationalAlignment(
+        currentImage: CGImage,
+        referenceImage: CGImage
+    ) throws -> (translation: CGPoint, confidence: Float)? {
+        let request = VNTranslationalImageRegistrationRequest(
+            targetedCGImage: currentImage,
+            options: [:]
+        )
+        let handler = VNImageRequestHandler(cgImage: referenceImage, options: [:])
+        try handler.perform([request])
+        guard let observation = request.results?.first else { return nil }
+        return (
+            CGPoint(
+                x: observation.alignmentTransform.tx,
+                y: observation.alignmentTransform.ty
+            ),
+            observation.confidence
+        )
+    }
+
+    private func smoothedGuidance(
+        translation: CGPoint,
+        imageSize: CGSize,
+        scale: CGFloat,
+        rotationDegrees: CGFloat,
+        confidence: Float
+    ) -> FrameAlignmentGuidance {
+        let alpha: CGFloat = 0.38
+        let resolvedTranslation = CGPoint(
+            x: interpolate(smoothedTranslation?.x, translation.x, alpha: alpha),
+            y: interpolate(smoothedTranslation?.y, translation.y, alpha: alpha)
+        )
+        let resolvedScale = interpolate(smoothedScale, scale, alpha: alpha)
+        let resolvedRotation = interpolate(smoothedRotation, rotationDegrees, alpha: alpha)
+        smoothedTranslation = resolvedTranslation
+        smoothedScale = resolvedScale
+        smoothedRotation = resolvedRotation
+
+        return FrameAlignmentGuidance.evaluate(
+            translation: resolvedTranslation,
+            imageSize: imageSize,
+            scale: resolvedScale,
+            rotationDegrees: resolvedRotation,
+            confidence: confidence
+        )
+    }
+
+    private func interpolate(_ previous: CGFloat?, _ next: CGFloat, alpha: CGFloat) -> CGFloat {
+        guard let previous else { return next }
+        return previous + (next - previous) * alpha
     }
 }
