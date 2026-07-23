@@ -11,9 +11,11 @@
 		11DC7280951162F86ACD0522 /* CameraTypesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBA25955CE7F12F2C521AC30 /* CameraTypesTests.swift */; };
 		38FC8DC45FB97D9C33FE1022 /* CameraTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67BB7D2ED8C75282D6470B79 /* CameraTypes.swift */; };
 		43045856B2712D372CD7F8E0 /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB098F9118AE2B9766F7A61A /* CameraPreview.swift */; };
+		45EFF1900256FD3A3777D02D /* PhotoLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C8D247E8C679992B5EF4843 /* PhotoLibraryService.swift */; };
 		50999B1271822175292351AB /* OpacityHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26E574F7F2A91B82871DEAE9 /* OpacityHUD.swift */; };
 		63B7FD17B8EF6F7A1B158B70 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91C5F5EF1ACCF77CA044A051 /* AppSettings.swift */; };
 		713E2333784E839A4AFE0015 /* CameraModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFC01292A0083EA0960AD55D /* CameraModel.swift */; };
+		80106629986FCC670B12DB7B /* PhotoCaptureProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FA3ADACDB30CD55328644EE /* PhotoCaptureProcessor.swift */; };
 		9DBE36DD2CCD90F4940E2520 /* ImageOrientation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C59D90B0E274D513C6F8D6D8 /* ImageOrientation.swift */; };
 		9E586702D2DF877A3D25A6B1 /* CameraScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50558FD008C5F4F4C4ABC910 /* CameraScreen.swift */; };
 		BBE19736D48E6AF6C9B5E54B /* DuplisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 005812F9939247AE369E2216 /* DuplisApp.swift */; };
@@ -36,7 +38,9 @@
 		0E34B988154DB053C60D77E3 /* Duplis.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Duplis.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		10E90D7ECA4B0546F9FE6F92 /* ReferenceOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceOverlayView.swift; sourceTree = "<group>"; };
 		1D7B09633BF62E1E9BE72B35 /* DuplisTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DuplisTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1FA3ADACDB30CD55328644EE /* PhotoCaptureProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCaptureProcessor.swift; sourceTree = "<group>"; };
 		26E574F7F2A91B82871DEAE9 /* OpacityHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpacityHUD.swift; sourceTree = "<group>"; };
+		3C8D247E8C679992B5EF4843 /* PhotoLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryService.swift; sourceTree = "<group>"; };
 		50558FD008C5F4F4C4ABC910 /* CameraScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraScreen.swift; sourceTree = "<group>"; };
 		67BB7D2ED8C75282D6470B79 /* CameraTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraTypes.swift; sourceTree = "<group>"; };
 		91C5F5EF1ACCF77CA044A051 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
@@ -81,6 +85,7 @@
 				1903A7DDCCAC56FACE910A40 /* App */,
 				B0A54284492F7442F8295ACC /* Camera */,
 				4C7CE85E16F4AD4A1796817C /* Features */,
+				F155ADF3B047B663ADEAB90A /* PhotoLibrary */,
 				DF3A91E85EFBEEE81DED80FC /* Resources */,
 				721A758EC7A3E8CFBA81D242 /* Utilities */,
 			);
@@ -102,6 +107,7 @@
 				DB098F9118AE2B9766F7A61A /* CameraPreview.swift */,
 				DA252A9E3155137547F60576 /* CameraService.swift */,
 				67BB7D2ED8C75282D6470B79 /* CameraTypes.swift */,
+				1FA3ADACDB30CD55328644EE /* PhotoCaptureProcessor.swift */,
 			);
 			path = Camera;
 			sourceTree = "<group>";
@@ -130,6 +136,14 @@
 				C5E584A112C1CB005FB4CABB /* Assets.xcassets */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		F155ADF3B047B663ADEAB90A /* PhotoLibrary */ = {
+			isa = PBXGroup;
+			children = (
+				3C8D247E8C679992B5EF4843 /* PhotoLibraryService.swift */,
+			);
+			path = PhotoLibrary;
 			sourceTree = "<group>";
 		};
 		F408DEB0EA4DBA279E2BD927 /* Products */ = {
@@ -242,6 +256,8 @@
 				BBE19736D48E6AF6C9B5E54B /* DuplisApp.swift in Sources */,
 				9DBE36DD2CCD90F4940E2520 /* ImageOrientation.swift in Sources */,
 				50999B1271822175292351AB /* OpacityHUD.swift in Sources */,
+				80106629986FCC670B12DB7B /* PhotoCaptureProcessor.swift in Sources */,
+				45EFF1900256FD3A3777D02D /* PhotoLibraryService.swift in Sources */,
 				EF1EC529B4BD6C1FC051B590 /* ReferenceOverlayView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -30,6 +30,14 @@ struct CameraScreen: View {
             }
         }
         .background(.black)
+        .alert("Couldn’t Save Photo", isPresented: Binding(
+            get: { model.captureErrorMessage != nil },
+            set: { if !$0 { model.captureErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { model.captureErrorMessage = nil }
+        } message: {
+            Text(model.captureErrorMessage ?? "Unknown error")
+        }
         .task { model.start() }
         .onChange(of: selectedReference) { _, newValue in
             Task { await model.loadReference(from: newValue) }
@@ -68,19 +76,21 @@ struct CameraScreen: View {
             }
 
             HStack(spacing: 22) {
-                PhotosPicker(selection: $selectedReference, matching: .images) {
-                    Image(systemName: "photo.on.rectangle.angled")
-                        .font(.title2)
-                        .frame(width: 54, height: 54)
-                        .background(.black.opacity(0.45), in: Circle())
-                }
-                .accessibilityLabel("Choose reference photo")
+                referencePicker
 
-                Circle()
-                    .stroke(.white, lineWidth: 4)
-                    .frame(width: 76, height: 76)
-                    .overlay(Circle().fill(.white).padding(6))
-                    .accessibilityLabel("Shutter")
+                Button { model.capturePhoto() } label: {
+                    Circle()
+                        .stroke(.white, lineWidth: 4)
+                        .frame(width: 76, height: 76)
+                        .overlay {
+                            Circle()
+                                .fill(.white)
+                                .padding(6)
+                                .scaleEffect(model.isCapturing ? 0.76 : 1)
+                        }
+                }
+                .disabled(model.isCapturing)
+                .accessibilityLabel(model.isCapturing ? "Capturing photo" : "Shutter")
 
                 Button {
                     model.clearReference()
@@ -98,6 +108,26 @@ struct CameraScreen: View {
             .foregroundStyle(.white)
             .padding(.bottom, 32)
         }
+    }
+
+    private var referencePicker: some View {
+        let thumbnail = model.recentCapture
+        return PhotosPicker(selection: $selectedReference, matching: .images) {
+            if let thumbnail {
+                Image(uiImage: thumbnail)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 54, height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.8), lineWidth: 1))
+            } else {
+                Image(systemName: "photo.on.rectangle.angled")
+                    .font(.title2)
+                    .frame(width: 54, height: 54)
+                    .background(.black.opacity(0.45), in: Circle())
+            }
+        }
+        .accessibilityLabel("Choose reference photo")
     }
 
     private var permissionView: some View {

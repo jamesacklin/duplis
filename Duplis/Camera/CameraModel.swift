@@ -11,8 +11,12 @@ final class CameraModel: ObservableObject {
     @Published private(set) var referenceOpacity: CGFloat = 0.5
     @Published var isReferenceVisible = true
     @Published private(set) var opacityHUDText: String?
+    @Published private(set) var isCapturing = false
+    @Published private(set) var recentCapture: UIImage?
+    @Published var captureErrorMessage: String?
 
     let service = CameraService()
+    private let photoLibraryService = PhotoLibraryService()
 
     init() {
         authorization = service.authorization
@@ -74,6 +78,32 @@ final class CameraModel: ObservableObject {
 
     func finishOpacityAdjustment() {
         opacityHUDText = nil
+    }
+
+    func capturePhoto() {
+        guard !isCapturing else { return }
+        isCapturing = true
+        captureErrorMessage = nil
+
+        service.capturePhoto { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case let .success(data):
+                self.photoLibraryService.savePhotoData(data) { [weak self] saveResult in
+                    guard let self else { return }
+                    self.isCapturing = false
+                    switch saveResult {
+                    case .success:
+                        self.recentCapture = UIImage(data: data)
+                    case let .failure(error):
+                        self.captureErrorMessage = error.localizedDescription
+                    }
+                }
+            case let .failure(error):
+                self.isCapturing = false
+                self.captureErrorMessage = error.localizedDescription
+            }
+        }
     }
 
     nonisolated static func clampedOpacity(_ opacity: CGFloat) -> CGFloat {

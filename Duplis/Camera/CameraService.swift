@@ -9,6 +9,7 @@ final class CameraService: NSObject {
 
     private let sessionQueue = DispatchQueue(label: "com.duplis.camera.session")
     private var isConfigured = false
+    private var inFlightCaptureProcessors: [Int64: PhotoCaptureProcessor] = [:]
 
     var authorization: CameraAuthorization {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -54,6 +55,39 @@ final class CameraService: NSObject {
         }
     }
 
+    func capturePhoto(
+        flashMode: AVCaptureDevice.FlashMode = .off,
+        completion: @escaping (Result<Data, Error>) -> Void
+    ) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            guard self.isConfigured else {
+                self.deliverCaptureResult(.failure(CameraCaptureError.missingPhotoData), completion: completion)
+                return
+            }
+
+            let settings: AVCapturePhotoSettings
+            if self.photoOutput.availablePhotoCodecTypes.contains(.hevc) {
+                settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
+            } else {
+                settings = AVCapturePhotoSettings()
+            }
+            settings.photoQualityPrioritization = .quality
+            if self.photoOutput.supportedFlashModes.contains(flashMode) {
+                settings.flashMode = flashMode
+            }
+
+            let processor = PhotoCaptureProcessor { [weak self] result in
+                self?.sessionQueue.async {
+                    self?.inFlightCaptureProcessors.removeValue(forKey: settings.uniqueID)
+                    self?.deliverCaptureResult(result, completion: completion)
+                }
+            }
+            self.inFlightCaptureProcessors[settings.uniqueID] = processor
+            self.photoOutput.capturePhoto(with: settings, delegate: processor)
+        }
+    }
+
     private func configureSession() {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
@@ -90,5 +124,13 @@ final class CameraService: NSObject {
             self?.onSessionStateChanged?(state)
         }
     }
-}
 
+    private func deliverCaptureResult(
+        _ result: Result<Data, Error>,
+        completion: @escaping (Result<Data, Error>) -> Void
+    ) {
+        DispatchQueue.main.async {
+            completion(result)
+        }
+    }
+}
