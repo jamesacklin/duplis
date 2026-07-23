@@ -1,0 +1,36 @@
+name: Duplis
+options:
+  minimumXcodeGenVersion: 2.38.0
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+    IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    DEVELOPMENT_TEAM: ""
+targets:
+  Duplis:
+    type: application
+    platform: iOS
+    sources:
+      - path: Duplis
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.duplis.camera
+        PRODUCT_NAME: Duplis
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: Duplis uses your camera to frame and capture matched photos.
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Duplis lets you choose a reference photo to match.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Duplis saves the photos you capture to your library.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  DuplisTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: DuplisTests
+    dependencies:
+      - target: Duplis
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.duplis.camera.tests
+        GENERATE_INFOPLIST_FILE: YES
+
