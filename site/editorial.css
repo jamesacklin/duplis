@@ -10,11 +10,17 @@
   --ed-color-foreground: #111111;
   --ed-color-background: #ffffff;
   --ed-color-link: #222222;
-  --ed-color-border: color-mix(in srgb, var(--ed-color-foreground) 24%, transparent);
-  --ed-font-sans: "Arimo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --ed-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", monospace;
+  --ed-color-border: color-mix(
+    in srgb,
+    var(--ed-color-foreground) 24%,
+    transparent
+  );
+  --ed-font-sans:
+    "Arimo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --ed-font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    monospace;
   --ed-space: 1.5rem;
   --ed-space-1: calc(var(--ed-space) / 4);
   --ed-space-2: calc(var(--ed-space) / 2);
@@ -284,7 +290,12 @@
   border-radius: 0.55rem;
 }
 
-.duplis h1,
+.duplis h1 {
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
 .duplis header .sub {
   font-size: 1em;
   font-weight: 400;
