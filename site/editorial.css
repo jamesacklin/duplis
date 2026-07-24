@@ -247,3 +247,108 @@
     padding: var(--ed-space-3) var(--ed-space-2) var(--ed-space-5);
   }
 }
+
+/*
+ * Duplis' compact, content-first use of the vendored editorial system.
+ * Source package: /Users/jamesacklin/src/editorial-system/editorial.css
+ */
+
+.duplis * {
+  box-sizing: border-box;
+}
+
+.duplis {
+  color: var(--ed-color-foreground);
+  font-family: var(--ed-font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.duplis .wrap {
+  max-width: var(--ed-measure);
+  margin: 0 auto;
+}
+
+.duplis a {
+  color: var(--ed-color-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.duplis .icon {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  margin: 0 0 var(--ed-space-2);
+  border-radius: 0.55rem;
+}
+
+.duplis h1,
+.duplis header .sub {
+  font-size: 1em;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.duplis h1 {
+  margin: 0 0 var(--ed-space-2);
+}
+
+.duplis header .sub,
+.duplis section p,
+.duplis .qa p,
+.duplis .legal p {
+  max-width: none;
+  margin: 0;
+}
+
+.duplis hr {
+  width: 100%;
+  margin: var(--ed-space-5) 0;
+}
+
+.duplis h2 {
+  margin: 0 0 var(--ed-space-2);
+  font-size: 1em;
+  font-weight: 700;
+}
+
+.duplis .qa + .qa {
+  margin-top: var(--ed-space-4);
+}
+
+.duplis .q {
+  margin-bottom: var(--ed-space-1) !important;
+  font-weight: 700;
+}
+
+.duplis footer {
+  font-size: 0.9em;
+}
+
+.duplis footer .dot {
+  padding: 0 8px;
+}
+
+.duplis .back {
+  display: inline-block;
+  margin-bottom: var(--ed-space-3);
+}
+
+.duplis .legal h2 {
+  margin-top: var(--ed-space-4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .duplis .icon {
+    animation: duplis-arrive 420ms ease-out both;
+  }
+}
+
+@keyframes duplis-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
